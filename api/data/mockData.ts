@@ -69,6 +69,7 @@ export interface Approval {
   provincialApproval?: { approved: boolean; comment: string; approvedBy: string; approvedAt: string }
   nationalApproval?: { approved: boolean; comment: string; approvedBy: string; approvedAt: string }
   createdAt: string
+  warningData?: Pick<Warning, 'id' | 'level' | 'description' | 'status'> & { title?: string }
 }
 
 export interface MiningPlan {

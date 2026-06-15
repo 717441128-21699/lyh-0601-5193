@@ -95,6 +95,7 @@ export type Approval = {
   provincialApproval?: ApprovalStep;
   nationalApproval?: ApprovalStep;
   createdAt: string;
+  warningData?: Pick<Warning, 'id' | 'level' | 'description' | 'status'> & { title?: string };
 };
 
 export type MiningPlanStatus = 'draft' | 'submitted' | 'approved';

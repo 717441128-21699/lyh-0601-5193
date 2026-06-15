@@ -1,6 +1,6 @@
 
 import { Router, type Request, type Response } from 'express'
-import { approvals, users, type Approval } from '../data/mockData.js'
+import { approvals, users, warnings, type Approval, type Warning } from '../data/mockData.js'
 
 const router = Router()
 
@@ -54,10 +54,27 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
 
     result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
+    const resultWithWarningData = result.map(approval => {
+      const warning = warnings.find(w => w.id === approval.warningId)
+      if (warning) {
+        return {
+          ...approval,
+          warningData: {
+            id: warning.id,
+            level: warning.level,
+            description: warning.description,
+            status: warning.status,
+            title: warning.type === 'water_level' ? '地下水位预警' : '地面沉降预警'
+          }
+        }
+      }
+      return approval
+    })
+
     res.json({
       success: true,
-      data: result,
-      total: result.length
+      data: resultWithWarningData,
+      total: resultWithWarningData.length
     })
   } catch (error) {
     res.status(500).json({
@@ -81,13 +98,26 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
     }
 
     const proposer = users.find(u => u.username === approval.proposedBy)
+    const warning = warnings.find(w => w.id === approval.warningId)
+
+    const data: any = {
+      ...approval,
+      proposerName: proposer?.name || approval.proposedBy
+    }
+
+    if (warning) {
+      data.warningData = {
+        id: warning.id,
+        level: warning.level,
+        description: warning.description,
+        status: warning.status,
+        title: warning.type === 'water_level' ? '地下水位预警' : '地面沉降预警'
+      }
+    }
 
     res.json({
       success: true,
-      data: {
-        ...approval,
-        proposerName: proposer?.name || approval.proposedBy
-      }
+      data
     })
   } catch (error) {
     res.status(500).json({

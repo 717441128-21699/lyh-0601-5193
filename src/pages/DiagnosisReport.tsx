@@ -47,6 +47,7 @@ export default function DiagnosisReport() {
   const [generating, setGenerating] = useState(false);
 
   const loadReports = useCallback(async () => {
+    setReports([]);
     setLoading(true);
     const params: Record<string, string | undefined> = {};
     if (level !== 'all') params.level = level;
@@ -62,7 +63,7 @@ export default function DiagnosisReport() {
       setReports(res.data as ReportListItem[]);
     }
     setLoading(false);
-  }, [level, region, startDate, endDate, user]);
+  }, [level, region, startDate, endDate, user?.id, user?.role, user?.regionCode]);
 
   useEffect(() => {
     loadReports();

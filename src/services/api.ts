@@ -179,10 +179,10 @@ export const warningsApi = {
     }),
 
   createApprovalFromWarning: (id: string, data?: { proposedBy?: string; type?: ApprovalType; title?: string; content?: string }) =>
-    request<{ data: Approval; warning?: Warning; message?: string }>(`/warnings/${id}/create-approval`, {
+    request<Approval>(`/warnings/${id}/create-approval`, {
       method: 'POST',
       body: data,
-    }),
+    }) as Promise<ApiResponse<Approval> & { warning?: Warning; message?: string }>,
 };
 
 export const approvalsApi = {
@@ -315,7 +315,7 @@ export const statsApi = {
       params,
     }),
 
-  getOverview: () =>
+  getOverview: (params?: { regionCode?: string }) =>
     request<{
       totalWells: number;
       activeWells: number;
@@ -354,5 +354,6 @@ export const statsApi = {
       regionStats: RegionStat[];
     }>('/stats/overview', {
       method: 'GET',
+      params,
     }),
 };

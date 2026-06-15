@@ -29,6 +29,14 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
       result = result.filter(w => w.regionCode.startsWith(regionCode as string))
     }
 
+    result = result.map(warning => {
+      const hasApproval = approvals.some(a => a.warningId === warning.id)
+      if (hasApproval && (warning.status === 'pending' || warning.status === 'confirmed')) {
+        return { ...warning, status: 'processing' as const }
+      }
+      return warning
+    })
+
     result.sort((a, b) => new Date(b.triggeredAt).getTime() - new Date(a.triggeredAt).getTime())
 
     res.json({

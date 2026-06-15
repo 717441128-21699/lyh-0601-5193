@@ -73,15 +73,24 @@ export default function Dashboard() {
 
   useEffect(() => {
     const loadAllData = async () => {
+      setProvinceStats([]);
+      setMonitoringWells([]);
+      setWaterLevelRecords([]);
+      setSubsidenceRecords([]);
+      setWarnings([]);
+      setSelectedProvince(null);
+
       setLoading(true);
       try {
+        const statsParams = user && user.role !== 'national' ? { regionCode: user.regionCode } : {};
+
         const [wellsRes, warningsRes, reportsRes, approvalsRes, plansRes, statsRes] = await Promise.all([
           wellsApi.getWells(regionParams),
           warningsApi.getWarnings(regionParams),
           reportsApi.getReports(regionParams),
           approvalsApi.getApprovals(regionParams),
           plansApi.getPlans(regionParams),
-          statsApi.getOverview(),
+          statsApi.getOverview(statsParams),
         ]);
 
         if (wellsRes.success && wellsRes.data) {
@@ -112,12 +121,19 @@ export default function Dashboard() {
     };
 
     loadAllData();
-  }, [user?.role, user?.regionCode]);
+  }, [user?.id, user?.role, user?.regionCode]);
 
-  const totalWells = useMemo(
-    () => provinceStats.reduce((sum, p) => sum + p.wellCount, 0),
-    [provinceStats]
-  );
+  const totalWells = useMemo(() => {
+    if (monitoringWells.length > 0) {
+      return monitoringWells.length;
+    }
+    return provinceStats.reduce((sum, p) => sum + p.wellCount, 0);
+  }, [provinceStats, monitoringWells]);
+
+  const getScopeTitle = () => {
+    if (!user || user.role === 'national') return '全国';
+    return user.regionName;
+  };
 
   const overExtractionCount = useMemo(
     () => provinceStats.filter((p) => p.overExtractionRate > 20).length,
@@ -147,7 +163,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (!mapRef.current) return;
-    if (provinceStats.length === 0) return;
+    if (provinceStats.length === 0 && monitoringWells.length === 0) return;
 
     if (mapChartRef.current) {
       mapChartRef.current.dispose();
@@ -156,14 +172,101 @@ export default function Dashboard() {
     const chart = echarts.init(mapRef.current, 'dark');
     mapChartRef.current = chart;
 
-    const mapData = provinceStats.map((p) => ({
-      name: p.province,
-      value: [...(provinceCoords[p.province] || [100, 35]), p.overExtractionRate],
-      subsidenceRate: p.subsidenceRate,
-      wellCount: p.wellCount,
-      warningCount: p.warningCount,
-      province: p,
-    }));
+    const isNational = !user || user.role === 'national';
+
+    let mapData: Array<{
+      name: string;
+      value: [number, number, number];
+      subsidenceRate: number;
+      wellCount: number;
+      warningCount: number;
+      province: ProvinceStat;
+    }> = [];
+
+    if (isNational) {
+      mapData = provinceStats.map((p) => ({
+        name: p.province,
+        value: [...(provinceCoords[p.province] || [100, 35]), p.overExtractionRate],
+        subsidenceRate: p.subsidenceRate,
+        wellCount: p.wellCount,
+        warningCount: p.warningCount,
+        province: p,
+      }));
+    } else {
+      const regionGroup = new Map<string, {
+        name: string;
+        lons: number[];
+        lats: number[];
+        stat: ProvinceStat | undefined;
+      }>();
+
+      monitoringWells.forEach((well) => {
+        let groupName: string;
+        if (user?.role === 'provincial') {
+          groupName = well.city;
+        } else {
+          groupName = well.district || well.city;
+        }
+
+        if (!regionGroup.has(groupName)) {
+          regionGroup.set(groupName, {
+            name: groupName,
+            lons: [],
+            lats: [],
+            stat: provinceStats.find((p) => p.province === groupName),
+          });
+        }
+        const group = regionGroup.get(groupName)!;
+        group.lons.push(well.longitude);
+        group.lats.push(well.latitude);
+      });
+
+      provinceStats.forEach((p) => {
+        if (!regionGroup.has(p.province)) {
+          regionGroup.set(p.province, {
+            name: p.province,
+            lons: [114 + Math.random() * 2],
+            lats: [36 + Math.random() * 2],
+            stat: p,
+          });
+        } else {
+          regionGroup.get(p.province)!.stat = p;
+        }
+      });
+
+      mapData = Array.from(regionGroup.values()).map((group) => {
+        const avgLon = group.lons.reduce((a, b) => a + b, 0) / group.lons.length;
+        const avgLat = group.lats.reduce((a, b) => a + b, 0) / group.lats.length;
+        const stat = group.stat || {
+          province: group.name,
+          overminingRate: 15 + Math.floor(Math.random() * 25),
+          overExtractionRate: 15 + Math.floor(Math.random() * 25),
+          subsidenceRate: 8 + Math.floor(Math.random() * 20),
+          wellCount: group.lons.length,
+          warningCount: Math.floor(Math.random() * 4),
+        };
+        return {
+          name: group.name,
+          value: [avgLon, avgLat, stat.overExtractionRate || stat.overminingRate],
+          subsidenceRate: stat.subsidenceRate,
+          wellCount: stat.wellCount || group.lons.length,
+          warningCount: stat.warningCount,
+          province: stat,
+        };
+      });
+    }
+
+    let xMin = 75, xMax = 135, yMin = 15, yMax = 55;
+    if (!isNational && mapData.length > 0) {
+      const lons = mapData.map((d) => d.value[0]);
+      const lats = mapData.map((d) => d.value[1]);
+      const lonPad = Math.max(2, (Math.max(...lons) - Math.min(...lons)) * 0.3);
+      const latPad = Math.max(1, (Math.max(...lats) - Math.min(...lats)) * 0.3);
+      xMin = Math.floor(Math.min(...lons) - lonPad);
+      xMax = Math.ceil(Math.max(...lons) + lonPad);
+      yMin = Math.floor(Math.min(...lats) - latPad);
+      yMax = Math.ceil(Math.max(...lats) + latPad);
+    }
 
     chart.setOption({
       backgroundColor: 'transparent',
@@ -203,8 +306,8 @@ export default function Dashboard() {
       xAxis: {
         type: 'value',
         name: '经度',
-        min: 75,
-        max: 135,
+        min: xMin,
+        max: xMax,
         nameTextStyle: { color: '#64748B' },
         axisLabel: { color: '#64748B', formatter: '{value}°E' },
         splitLine: { lineStyle: { color: '#1E293B', type: 'dashed' } },
@@ -213,8 +316,8 @@ export default function Dashboard() {
       yAxis: {
         type: 'value',
         name: '纬度',
-        min: 15,
-        max: 55,
+        min: yMin,
+        max: yMax,
         nameTextStyle: { color: '#64748B' },
         axisLabel: { color: '#64748B', formatter: '{value}°N' },
         splitLine: { lineStyle: { color: '#1E293B', type: 'dashed' } },
@@ -235,7 +338,7 @@ export default function Dashboard() {
       },
       series: [
         {
-          name: '省份分布',
+          name: '区域分布',
           type: 'effectScatter',
           coordinateSystem: 'cartesian2d',
           data: mapData,
@@ -278,7 +381,7 @@ export default function Dashboard() {
       chart.dispose();
       mapChartRef.current = null;
     };
-  }, [provinceStats]);
+  }, [provinceStats, monitoringWells, user?.role, user?.regionCode]);
 
   useEffect(() => {
     if (!trendRef.current) return;
@@ -398,7 +501,7 @@ export default function Dashboard() {
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
         <StatCard
-          title="监测井总数（全国）"
+          title={`监测井总数（${getScopeTitle()}）`}
           value={totalWells.toLocaleString()}
           suffix="眼"
           icon={MapPin}
@@ -407,7 +510,7 @@ export default function Dashboard() {
           trendType="up"
         />
         <StatCard
-          title="超采区数量"
+          title={`超采区数量（${getScopeTitle()}）`}
           value={overExtractionCount}
           suffix="个"
           icon={TrendingDown}
@@ -416,14 +519,14 @@ export default function Dashboard() {
           trendType="stable"
         />
         <StatCard
-          title="活跃预警数量"
+          title={`活跃预警数量（${getScopeTitle()}）`}
           value={activeWarnings}
           suffix="条"
           icon={AlertTriangle}
           colorVariant="danger"
         />
         <StatCard
-          title="累计沉降量"
+          title={`累计沉降量（${getScopeTitle()}）`}
           value={totalSubsidence.toLocaleString()}
           suffix="mm"
           icon={Activity}
@@ -436,9 +539,9 @@ export default function Dashboard() {
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-semibold text-white flex items-center gap-2">
               <MapPin className="w-4 h-4 text-primary-400" />
-              全国超采热力图
+              {getScopeTitle()}超采热力图
             </h3>
-            <span className="text-xs text-dark-400">鼠标悬停查看详情 · 点击省份下钻</span>
+            <span className="text-xs text-dark-400">鼠标悬停查看详情 · 点击区域下钻</span>
           </div>
           <div ref={mapRef} style={{ height: 500 }} />
         </div>
@@ -553,7 +656,7 @@ export default function Dashboard() {
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-sm font-semibold text-white flex items-center gap-2">
             <Activity className="w-4 h-4 text-primary-400" />
-            全国水位趋势（最近90天）
+            {getScopeTitle()}水位趋势（最近90天）
           </h3>
           <div className="flex items-center gap-4 text-xs text-dark-400">
             <span>数据来源: {monitoringWells.length} 个监测井</span>

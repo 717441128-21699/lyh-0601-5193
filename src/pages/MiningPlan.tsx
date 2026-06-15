@@ -68,6 +68,7 @@ export default function MiningPlan() {
   const [submitting, setSubmitting] = useState(false);
 
   const loadPlans = useCallback(async () => {
+    setPlans([]);
     setLoading(true);
     const params: Record<string, string | number> = { year };
     if (user && user.role !== 'national') {
@@ -87,7 +88,7 @@ export default function MiningPlan() {
       setPlans(mapped);
     }
     setLoading(false);
-  }, [year, user]);
+  }, [year, user?.id, user?.role, user?.regionCode]);
 
   useEffect(() => {
     loadPlans();

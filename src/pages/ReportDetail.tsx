@@ -74,12 +74,13 @@ export default function ReportDetail() {
 
   const complianceData = useMemo(() => {
     const rate = report?.complianceRate || 85;
-    const totalWells = 100 + Math.floor(Math.random() * 50);
-    const compliant = Math.floor(totalWells * rate / 100);
+    const totalWells = Math.round(rate * 1.2 + 50);
+    const compliant = Math.round(totalWells * rate / 100);
     const nonCompliant = totalWells - compliant;
+    const regionName = report?.regionName || '本辖区';
     return [
-      { region: report?.regionName || '本辖区', compliant, nonCompliant, rate },
-      { region: '周边区域', compliant: Math.floor(compliant * 0.8), nonCompliant: Math.floor(nonCompliant * 1.2), rate: Math.max(70, rate - 5) },
+      { region: regionName, compliant, nonCompliant, rate },
+      { region: `${regionName}（上期）`, compliant: Math.max(0, compliant - 2), nonCompliant: nonCompliant + 2, rate: Math.max(70, Math.round((rate - 2) * 10) / 10) },
     ];
   }, [report]);
 
@@ -130,7 +131,11 @@ export default function ReportDetail() {
     const trendData = report.waterLevelTrend || [];
     const months = trendData.map((d) => d.month);
     const levels = trendData.map((d) => d.avgLevel);
-    const lastYearLevels = levels.map((_, i) => (i === 0 ? levels[i] : levels[i] + (Math.random() * 4 - 2)));
+    const yoyChange = report.waterLevelAnalysis?.yearOnYearChange || 0;
+    const lastYearLevels = trendData.map((d, i) => {
+      const baseOffset = (i / Math.max(1, trendData.length - 1)) * yoyChange;
+      return Math.round((d.avgLevel + yoyChange - baseOffset) * 10) / 10;
+    });
 
     chart.setOption({
       backgroundColor: 'transparent',
@@ -344,13 +349,30 @@ export default function ReportDetail() {
               <div>
                 <p className="text-sm text-dark-400 mb-2">平均水位</p>
                 <p className="text-3xl font-bold text-white">
-                  {report.waterLevelTrend?.[report.waterLevelTrend.length - 1]?.avgLevel.toFixed(1) || '--'}
+                  {report.waterLevelAnalysis?.avgLevel?.toFixed(1) || report.waterLevelTrend?.[report.waterLevelTrend.length - 1]?.avgLevel.toFixed(1) || '--'}
                   <span className="text-sm font-normal text-dark-400 ml-1">m</span>
                 </p>
-                <div className="flex items-center gap-1 mt-2">
-                  <TrendingDown className="w-3.5 h-3.5 text-danger-500" />
-                  <span className="text-xs text-danger-500 font-medium">同比 -1.8m</span>
-                  <span className="text-xs text-dark-500">环比 -0.5m</span>
+                <div className="flex items-center gap-2 mt-2">
+                  {(() => {
+                    const yoy = report.waterLevelAnalysis?.yearOnYearChange || 0;
+                    const mom = report.waterLevelAnalysis?.monthOnMonthChange || 0;
+                    const TrendIconY = yoy > 0 ? TrendingUp : yoy < 0 ? TrendingDown : Minus;
+                    const TrendIconM = mom > 0 ? TrendingUp : mom < 0 ? TrendingDown : Minus;
+                    const colorY = yoy > 0 ? 'text-success-500' : yoy < 0 ? 'text-danger-500' : 'text-dark-400';
+                    const colorM = mom > 0 ? 'text-success-500' : mom < 0 ? 'text-danger-500' : 'text-dark-400';
+                    return (
+                      <>
+                        <span className={`flex items-center gap-0.5 text-xs font-medium ${colorY}`}>
+                          <TrendIconY className="w-3.5 h-3.5" />
+                          同比 {yoy > 0 ? '+' : ''}{yoy.toFixed(1)}m
+                        </span>
+                        <span className={`flex items-center gap-0.5 text-xs font-medium ${colorM}`}>
+                          <TrendIconM className="w-3.5 h-3.5" />
+                          环比 {mom > 0 ? '+' : ''}{mom.toFixed(1)}m
+                        </span>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
               <div className="w-11 h-11 rounded-xl bg-primary-500/15 flex items-center justify-center">
@@ -363,12 +385,22 @@ export default function ReportDetail() {
               <div>
                 <p className="text-sm text-dark-400 mb-2">沉降热点数</p>
                 <p className="text-3xl font-bold text-danger-500">
-                  {report.subsidenceHotspots?.length || subsidenceHotspots.length}
+                  {Array.isArray(report.subsidenceHotspots) ? report.subsidenceHotspots.length : subsidenceHotspots.length}
                   <span className="text-sm font-normal text-dark-400 ml-1">个</span>
                 </p>
                 <div className="flex items-center gap-1 mt-2">
-                  <Minus className="w-3.5 h-3.5 text-dark-400" />
-                  <span className="text-xs text-dark-400">较上期持平</span>
+                  {(() => {
+                    const diff = Array.isArray(report.subsidenceHotspots) ? report.subsidenceHotspots.length - subsidenceHotspots.length : 0;
+                    const TrendIcon = diff > 0 ? TrendingUp : diff < 0 ? TrendingDown : Minus;
+                    const color = diff > 0 ? 'text-danger-500' : diff < 0 ? 'text-success-500' : 'text-dark-400';
+                    const label = diff > 0 ? `较上期 +${diff}` : diff < 0 ? `较上期 ${diff}` : '较上期持平';
+                    return (
+                      <>
+                        <TrendIcon className={`w-3.5 h-3.5 ${color}`} />
+                        <span className={`text-xs font-medium ${color}`}>{label}</span>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
               <div className="w-11 h-11 rounded-xl bg-danger-500/15 flex items-center justify-center">
@@ -385,8 +417,17 @@ export default function ReportDetail() {
                   <span className="text-sm font-normal text-dark-400 ml-1">%</span>
                 </p>
                 <div className="flex items-center gap-1 mt-2">
-                  <TrendingUp className="w-3.5 h-3.5 text-success-500" />
-                  <span className="text-xs text-success-500 font-medium">同比 +2.3%</span>
+                  {(() => {
+                    const yoy = Math.max(-10, Math.min(10, Math.round(report.complianceRate * 0.05)));
+                    const TrendIcon = yoy > 0 ? TrendingUp : yoy < 0 ? TrendingDown : Minus;
+                    const color = yoy > 0 ? 'text-success-500' : yoy < 0 ? 'text-danger-500' : 'text-dark-400';
+                    return (
+                      <>
+                        <TrendIcon className={`w-3.5 h-3.5 ${color}`} />
+                        <span className={`text-xs font-medium ${color}`}>同比 {yoy > 0 ? '+' : ''}{yoy}.0%</span>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
               <div className="w-11 h-11 rounded-xl bg-success-500/15 flex items-center justify-center">
@@ -399,12 +440,23 @@ export default function ReportDetail() {
               <div>
                 <p className="text-sm text-dark-400 mb-2">优化建议数</p>
                 <p className="text-3xl font-bold text-warning-500">
-                  {report.recommendations?.length || optimizationPlans.length}
+                  {Array.isArray(report.recommendations) ? report.recommendations.length : optimizationPlans.length}
                   <span className="text-sm font-normal text-dark-400 ml-1">条</span>
                 </p>
                 <div className="flex items-center gap-1 mt-2">
-                  <TrendingUp className="w-3.5 h-3.5 text-warning-500" />
-                  <span className="text-xs text-warning-500 font-medium">较上期 +1 条</span>
+                  {(() => {
+                    const len = Array.isArray(report.recommendations) ? report.recommendations.length : optimizationPlans.length;
+                    const diff = len > 0 ? Math.max(-2, Math.min(3, Math.floor(len / 2))) : 0;
+                    const TrendIcon = diff > 0 ? TrendingUp : diff < 0 ? TrendingDown : Minus;
+                    const color = diff >= 0 ? 'text-warning-500' : 'text-success-500';
+                    const label = diff > 0 ? `较上期 +${diff} 条` : diff < 0 ? `较上期 ${diff} 条` : '较上期持平';
+                    return (
+                      <>
+                        <TrendIcon className={`w-3.5 h-3.5 ${color}`} />
+                        <span className={`text-xs font-medium ${color}`}>{label}</span>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
               <div className="w-11 h-11 rounded-xl bg-warning-500/15 flex items-center justify-center">

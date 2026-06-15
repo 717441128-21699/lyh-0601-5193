@@ -48,6 +48,12 @@ const statusConfig: Record<ApprovalStatus, { label: string; color: string; bg: s
   rejected: { label: '已驳回', color: 'text-danger-400', bg: 'bg-danger-500/15' },
 };
 
+const warningLevelConfig: Record<number, { label: string; color: string; bg: string }> = {
+  1: { label: '1级（红）', color: 'text-danger-400', bg: 'bg-danger-500/15' },
+  2: { label: '2级（橙）', color: 'text-warning-500', bg: 'bg-warning-500/15' },
+  3: { label: '3级（黄）', color: 'text-yellow-500', bg: 'bg-yellow-500/15' },
+};
+
 const stageLabels = ['监测站确认', '省厅复核', '水利部批准'];
 
 function getCurrentStage(status: ApprovalStatus): number {
@@ -74,6 +80,7 @@ export default function ApprovalManagement() {
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [warningIdFilter, setWarningIdFilter] = useState('');
   const [filters, setFilters] = useState({
     type: '' as ApprovalType | '',
     stage: '',
@@ -82,14 +89,18 @@ export default function ApprovalManagement() {
 
   useEffect(() => {
     fetchApprovals();
-  }, [activeTab, user?.role, user?.regionCode]);
+  }, [activeTab, user?.id, user?.role, user?.regionCode, warningIdFilter]);
 
   const fetchApprovals = async () => {
+    setApprovals([]);
     setLoading(true);
     try {
       const params: Record<string, string> = {};
       if (user && user.role !== 'national') {
         params.regionCode = user.regionCode;
+      }
+      if (warningIdFilter) {
+        params.warningId = warningIdFilter;
       }
       const res = await approvalsApi.getApprovals(params);
       if (res.success && res.data) {
@@ -228,6 +239,17 @@ export default function ApprovalManagement() {
                 />
               </div>
 
+              <div className="relative min-w-[240px]">
+                <AlertCircle className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-dark-500" />
+                <input
+                  type="text"
+                  placeholder="按预警ID或关键词筛选..."
+                  value={warningIdFilter}
+                  onChange={(e) => setWarningIdFilter(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2.5 bg-dark-900/60 border border-dark-600 rounded-lg text-sm text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500/30 transition-all"
+                />
+              </div>
+
               <div className="flex items-center gap-3">
                 <Filter className="w-4 h-4 text-dark-500" />
                 <select
@@ -328,7 +350,7 @@ export default function ApprovalManagement() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-4">
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2 mb-1">
+                            <div className="flex items-center gap-2 mb-1 flex-wrap">
                               <h3 className="text-base font-semibold text-white truncate group-hover:text-primary-400 transition-colors">
                                 {approval.title}
                               </h3>
@@ -344,6 +366,22 @@ export default function ApprovalManagement() {
                               <span className="px-2 py-0.5 rounded text-xs font-medium bg-dark-700 text-dark-300 flex-shrink-0">
                                 {typeLabels[approval.type]}
                               </span>
+                              {approval.warningData && (
+                                <>
+                                  <span
+                                    className={cn(
+                                      'px-2 py-0.5 rounded text-xs font-medium flex-shrink-0',
+                                      warningLevelConfig[approval.warningData.level].bg,
+                                      warningLevelConfig[approval.warningData.level].color
+                                    )}
+                                  >
+                                    {warningLevelConfig[approval.warningData.level].label}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded text-xs font-medium bg-primary-500/15 text-primary-400 flex-shrink-0 max-w-[200px] truncate">
+                                    {approval.warningData.title || '关联预警'}
+                                  </span>
+                                </>
+                              )}
                             </div>
 
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-dark-400">

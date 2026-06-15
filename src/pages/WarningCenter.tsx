@@ -152,8 +152,15 @@ export default function WarningCenter() {
   const [waterLevelRecords, setWaterLevelRecords] = useState<WaterLevelRecord[]>([]);
   const [subsidenceRecords, setSubsidenceRecords] = useState<SubsidenceRecord[]>([]);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
 
   const loadData = async () => {
+    setApiWarnings([]);
+    setWells([]);
+    setWaterLevelRecords([]);
+    setSubsidenceRecords([]);
+    setExpandedId(null);
+
     setLoading(true);
     setError(null);
     try {
@@ -202,7 +209,12 @@ export default function WarningCenter() {
 
   useEffect(() => {
     loadData();
-  }, [user]);
+  }, [user?.id, user?.role, user?.regionCode]);
+
+  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
 
   const handleConfirmWarning = async (warningId: string) => {
     setActionLoading(`confirm-${warningId}`);
@@ -212,11 +224,15 @@ export default function WarningCenter() {
         setApiWarnings((prev) =>
           prev.map((w) => (w.id === warningId ? { ...w, status: 'confirmed' as const } : w))
         );
+        showToast(res.message || '预警已确认', 'success');
       } else {
         setError(res.error || '确认预警失败');
+        showToast(res.error || '确认预警失败', 'error');
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : '确认预警失败');
+      const msg = e instanceof Error ? e.message : '确认预警失败';
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setActionLoading(null);
     }
@@ -229,14 +245,25 @@ export default function WarningCenter() {
         proposedBy: user?.username,
       });
       if (res.success) {
-        setApiWarnings((prev) =>
-          prev.map((w) => (w.id === warningId ? { ...w, status: 'processing' as const } : w))
-        );
+        if (res.warning) {
+          setApiWarnings((prev) =>
+            prev.map((w) => (w.id === warningId ? res.warning! : w))
+          );
+        } else {
+          setApiWarnings((prev) =>
+            prev.map((w) => (w.id === warningId ? { ...w, status: 'processing' as const } : w))
+          );
+        }
+        const isExisting = res.message === '审批方案已存在';
+        showToast(res.message || '压采方案已生成，等待审批', isExisting ? 'info' : 'success');
       } else {
         setError(res.error || '生成压采方案失败');
+        showToast(res.error || '生成压采方案失败', 'error');
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : '生成压采方案失败');
+      const msg = e instanceof Error ? e.message : '生成压采方案失败';
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setActionLoading(null);
     }
@@ -412,6 +439,29 @@ export default function WarningCenter() {
 
   return (
     <div className="min-h-screen tech-bg">
+      {toast && (
+        <div className="fixed top-4 right-4 z-50 animate-[slideIn_0.3s_ease-out]">
+          <div
+            className={cn(
+              'flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg border backdrop-blur-sm',
+              toast.type === 'success' && 'bg-success-500/20 border-success-500/50 text-success-400',
+              toast.type === 'error' && 'bg-danger-500/20 border-danger-500/50 text-danger-400',
+              toast.type === 'info' && 'bg-primary-500/20 border-primary-500/50 text-primary-400'
+            )}
+          >
+            {toast.type === 'success' && <CheckCircle className="w-5 h-5" />}
+            {toast.type === 'error' && <AlertTriangle className="w-5 h-5" />}
+            {toast.type === 'info' && <Zap className="w-5 h-5" />}
+            <span className="text-sm font-medium">{toast.message}</span>
+            <button
+              onClick={() => setToast(null)}
+              className="ml-2 opacity-60 hover:opacity-100 transition-opacity"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
       <div className="relative z-10 p-6 space-y-5">
         <div>
           <h1 className="text-xl font-bold text-white">预警中心</h1>

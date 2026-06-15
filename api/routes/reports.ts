@@ -69,13 +69,18 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
     }
 
     const waterLevelTrend = []
+    const yoyChange = report.waterLevelAnalysis.yearOnYearChange
+    const momChange = report.waterLevelAnalysis.monthOnMonthChange
+
     for (let i = 11; i >= 0; i--) {
       const date = new Date(report.reportDate)
       date.setMonth(date.getMonth() - i)
-      const change = (Math.random() - 0.6) * 2
+      const baseChange = (11 - i) / 11
+      const seasonalFactor = Math.sin((i / 12) * Math.PI * 2) * 0.3
+      const levelChange = yoyChange * baseChange + seasonalFactor
       waterLevelTrend.push({
         month: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
-        avgLevel: Math.round((report.waterLevelAnalysis.avgLevel + change * (11 - i) * 0.1) * 10) / 10
+        avgLevel: Math.round((report.waterLevelAnalysis.avgLevel - levelChange) * 10) / 10
       })
     }
 
@@ -83,11 +88,14 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
     for (let i = 11; i >= 0; i--) {
       const date = new Date(report.reportDate)
       date.setMonth(date.getMonth() - i)
+      const baseRate = report.subsidenceHotspots.length > 0
+        ? report.subsidenceHotspots[0].annualRate / 12
+        : 2
+      const cumulativeFactor = (12 - i) * baseRate
+      const noise = Math.sin((i / 6) * Math.PI) * baseRate * 0.3
       subsidenceTrend.push({
         month: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
-        subsidenceRate: report.subsidenceHotspots.length > 0
-          ? Math.round((report.subsidenceHotspots[0].annualRate / 12 * (12 - i) + Math.random() * 2) * 10) / 10
-          : Math.round((Math.random() * 15) * 10) / 10
+        subsidenceRate: Math.round((cumulativeFactor + noise) * 10) / 10
       })
     }
 

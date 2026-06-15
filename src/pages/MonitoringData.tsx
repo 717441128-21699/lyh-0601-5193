@@ -18,14 +18,31 @@ import {
 } from 'lucide-react';
 import * as echarts from 'echarts';
 import DataTable, { type Column } from '@/components/ui/DataTable';
-import { waterLevelRecords } from '@/mock';
-import type { MonitoringWell as MockWell, WaterLevelRecord } from '@/mock';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/authStore';
 import { wellsApi } from '@/services/api';
-import type { MonitoringWell } from '@shared/types';
 
-interface WellWithLatest extends MockWell {
+interface WellWithLatest {
+  id: string;
+  code: string;
+  name: string;
+  province: string;
+  city: string;
+  district: string;
+  regionCode: string;
+  aquifer: string;
+  aquiferType: string;
+  longitude: number;
+  latitude: number;
+  depth: number;
+  status: string;
+  address: string;
+  manager: string;
+  phone: string;
+  constructionDate: string;
+  waterLevelMin: number;
+  waterLevelMax: number;
+  warningThreshold: number;
   latestLevel: number;
   latestDepth: number;
   latestTemp: number;
@@ -64,11 +81,17 @@ export default function MonitoringData() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [showFilters, setShowFilters] = useState(true);
-  const [monitoringWells, setMonitoringWells] = useState<MonitoringWell[]>([]);
+  const [monitoringWells, setMonitoringWells] = useState<WellWithLatest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [wellHistory, setWellHistory] = useState<Array<{ id?: string; wellId?: string; date: string; waterLevel: number; temperature: number }>>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   useEffect(() => {
     const loadWells = async () => {
+      setMonitoringWells([]);
+      setSelectedWell(null);
+      setWellHistory([]);
+
       setLoading(true);
       try {
         const params: Record<string, string> = {};
@@ -77,7 +100,7 @@ export default function MonitoringData() {
         }
         const res = await wellsApi.getWells(params);
         if (res.success && res.data) {
-          setMonitoringWells(res.data);
+          setMonitoringWells(res.data as WellWithLatest[]);
         }
       } catch (error) {
         console.error('加载监测井数据失败:', error);
@@ -86,33 +109,51 @@ export default function MonitoringData() {
       }
     };
     loadWells();
-  }, [user?.role, user?.regionCode]);
+  }, [user?.id, user?.role, user?.regionCode]);
+
+  useEffect(() => {
+    if (!selectedWell || !trendRef.current) return;
+    const loadHistory = async () => {
+      setWellHistory([]);
+      setHistoryLoading(true);
+      try {
+        const res = await wellsApi.getWaterLevels(selectedWell.id, { days: 90 });
+        if (res.success && res.data) {
+          setWellHistory(res.data.map((r: any) => ({
+            date: r.timestamp?.slice(0, 10) || '',
+            waterLevel: r.waterLevel,
+            temperature: r.temperature,
+            id: r.id,
+            wellId: r.wellId
+          })));
+        }
+      } catch (error) {
+        console.error('加载水位历史失败:', error);
+        setWellHistory([]);
+      } finally {
+        setHistoryLoading(false);
+      }
+    };
+    loadHistory();
+  }, [selectedWell?.id]);
 
   const cities = useMemo(() => {
     if (!province) return [{ name: '全部', value: '' }];
+    const provName = provinces.find(p => p.code === province)?.name || province;
     const citiesSet = new Set(
-      monitoringWells.filter((w) => w.province === province).map((w) => w.city)
+      monitoringWells.filter((w) => w.province === provName).map((w) => w.city)
     );
     return [{ name: '全部', value: '' }, ...Array.from(citiesSet).map((c) => ({ name: c, value: c }))];
   }, [province, monitoringWells]);
 
-  const wellsWithLatest = useMemo<WellWithLatest[]>(() => {
-    return monitoringWells.map((well: any) => {
-      const wellRecords = waterLevelRecords.filter((r) => r.wellId === well.id);
-      const latest = wellRecords[wellRecords.length - 1];
-      return {
-        ...well,
-        latestLevel: latest?.waterLevel ?? 0,
-        latestDepth: well.depth - (latest?.waterLevel ?? 0),
-        latestTemp: latest?.temperature ?? 0,
-        latestTime: latest?.date ?? '-',
-      };
-    });
-  }, [monitoringWells]);
+  const wellsWithLatest = useMemo<WellWithLatest[]>(() => monitoringWells, [monitoringWells]);
 
   const filteredWells = useMemo(() => {
     return wellsWithLatest.filter((well) => {
-      if (province && well.province !== province) return false;
+      if (province) {
+        const provName = provinces.find(p => p.code === province)?.name || province;
+        if (well.province !== provName) return false;
+      }
       if (city && well.city !== city) return false;
       if (aquifer && well.aquiferType !== aquifer) return false;
       if (searchCode && !well.code.toLowerCase().includes(searchCode.toLowerCase())) return false;
@@ -121,16 +162,14 @@ export default function MonitoringData() {
   }, [wellsWithLatest, province, city, aquifer, searchCode]);
 
   useEffect(() => {
-    if (!trendRef.current || !selectedWell) return;
+    if (!trendRef.current || !selectedWell || wellHistory.length === 0) return;
 
     const chart = echarts.init(trendRef.current, 'dark');
-    const wellRecords = waterLevelRecords
-      .filter((r) => r.wellId === selectedWell.id)
-      .sort((a, b) => a.date.localeCompare(b.date));
+    const records = wellHistory.sort((a, b) => a.date.localeCompare(b.date));
 
-    const dates = wellRecords.map((r) => r.date);
-    const levels = wellRecords.map((r) => r.waterLevel);
-    const depths = wellRecords.map((r) => selectedWell.depth - r.waterLevel);
+    const dates = records.map((r) => r.date);
+    const levels = records.map((r) => r.waterLevel);
+    const depths = records.map((r) => selectedWell.depth - r.waterLevel);
 
     chart.setOption({
       backgroundColor: 'transparent',
@@ -153,7 +192,7 @@ export default function MonitoringData() {
         axisLabel: {
           color: '#64748B',
           formatter: (value: string) => value.slice(5),
-          interval: 6,
+          interval: Math.floor(dates.length / 8),
         },
         axisLine: { lineStyle: { color: '#334155' } },
       },
@@ -213,7 +252,7 @@ export default function MonitoringData() {
       window.removeEventListener('resize', handleResize);
       chart.dispose();
     };
-  }, [selectedWell]);
+  }, [selectedWell, wellHistory]);
 
   const handleExport = () => {
     const headers = ['井编号', '名称', '位置', '含水层', '当前水位(m)', '埋深(m)', '水温(°C)', '状态'];
@@ -592,17 +631,16 @@ export default function MonitoringData() {
               <div className="glow-border p-4">
                 <h3 className="text-sm font-semibold text-white mb-3">最近数据采集记录</h3>
                 <div className="space-y-2">
-                  {waterLevelRecords
+                  {wellHistory
                     .filter((r) => r.wellId === selectedWell.id)
                     .sort((a, b) => b.date.localeCompare(a.date))
                     .slice(0, 5)
                     .map((r) => (
-                      <div key={r.id} className="flex items-center justify-between py-2 px-3 bg-dark-700/30 rounded-lg">
+                      <div key={r.id || r.date} className="flex items-center justify-between py-2 px-3 bg-dark-700/30 rounded-lg">
                         <span className="text-xs text-dark-400">{r.date}</span>
                         <div className="flex items-center gap-4 text-sm">
                           <span className="text-primary-400 font-mono">水位 {r.waterLevel.toFixed(2)}m</span>
                           <span className="text-warning-500 font-mono">水温 {r.temperature.toFixed(1)}°C</span>
-                          <span className="text-dark-300 font-mono">pH {r.ph.toFixed(2)}</span>
                         </div>
                       </div>
                     ))}
