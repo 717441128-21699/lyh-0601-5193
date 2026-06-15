@@ -255,16 +255,17 @@ export default function MonitoringData() {
   }, [selectedWell, wellHistory]);
 
   const handleExport = () => {
-    const headers = ['井编号', '名称', '位置', '含水层', '当前水位(m)', '埋深(m)', '水温(°C)', '状态'];
+    const headers = ['井编号', '名称', '位置', '含水层', '预警阈值(m)', '当前水位(m)', '埋深(m)', '水温(°C)', '状态'];
     const rows = filteredWells.map((w) => [
-      w.code,
-      w.name,
-      `${w.province}${w.city}`,
-      w.aquiferType,
-      w.latestLevel.toFixed(2),
-      w.latestDepth.toFixed(2),
-      w.latestTemp.toFixed(1),
-      w.status,
+      w.code || '-',
+      w.name || '-',
+      `${w.province || ''}${w.city || ''}`,
+      w.aquiferType || '-',
+      w.warningThreshold ? w.warningThreshold.toFixed(2) : '0.00',
+      w.latestLevel ? w.latestLevel.toFixed(2) : '0.00',
+      w.latestDepth ? w.latestDepth.toFixed(2) : '0.00',
+      w.latestTemp ? w.latestTemp.toFixed(1) : '0.0',
+      w.status || '-',
     ]);
     const csv = [headers, ...rows].map((r) => r.join(',')).join('\n');
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -320,6 +321,20 @@ export default function MonitoringData() {
       align: 'right',
       accessor: (row) => (
         <span className="font-mono text-white">{row.latestLevel.toFixed(2)}<span className="text-dark-400 text-xs ml-0.5">m</span></span>
+      ),
+    },
+    {
+      key: 'warningThreshold',
+      header: '预警阈值',
+      sortable: true,
+      align: 'right',
+      accessor: (row) => (
+        <span className={cn(
+          'font-mono',
+          row.latestLevel <= row.warningThreshold ? 'text-danger-400 font-semibold' : 'text-white'
+        )}>
+          {row.warningThreshold.toFixed(2)}<span className="text-dark-400 text-xs ml-0.5">m</span>
+        </span>
       ),
     },
     {

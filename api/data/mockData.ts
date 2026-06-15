@@ -574,6 +574,32 @@ export const miningPlans: MiningPlan[] = [
     uploadedAt: '2026-05-28T09:15:00.000Z',
     uploadedBy: 'shijiazhuang_admin',
     status: 'draft'
+  },
+  {
+    id: 'plan-4',
+    year: 2026,
+    regionCode: '130102',
+    regionName: '石家庄市长安区',
+    districtPlans: [
+      { districtCode: '130102', districtName: '长安区', plannedVolume: 3000, redLineVolume: 2500, predictedRisk: 'high' }
+    ],
+    uploadedAt: '2026-06-01T14:20:00.000Z',
+    uploadedBy: 'station_01',
+    status: 'submitted'
+  },
+  {
+    id: 'plan-5',
+    year: 2026,
+    regionCode: '130400',
+    regionName: '邯郸市',
+    districtPlans: [
+      { districtCode: '130402', districtName: '邯山区', plannedVolume: 2500, redLineVolume: 2200, predictedRisk: 'high' },
+      { districtCode: '130403', districtName: '丛台区', plannedVolume: 2200, redLineVolume: 2400, predictedRisk: 'medium' },
+      { districtCode: '130404', districtName: '复兴区', plannedVolume: 2000, redLineVolume: 2100, predictedRisk: 'low' }
+    ],
+    uploadedAt: '2026-06-02T10:45:00.000Z',
+    uploadedBy: 'hebei_admin',
+    status: 'draft'
   }
 ]
 
@@ -675,6 +701,169 @@ export const diagnosisReports: DiagnosisReport[] = [
       '全省5月合规率较上月下降1.7个百分点，需加强执法检查',
       '建议在石家庄、邯郸等重灾区启动应急回灌措施',
       '加快推进农业节水灌溉改造项目'
+    ]
+  },
+  {
+    id: 'report-5',
+    title: '石家庄市地下水超采与地面沉降诊断周报（第24周）',
+    reportDate: '2026-06-14',
+    regionCode: '130100',
+    regionName: '石家庄市',
+    level: 'weekly',
+    waterLevelAnalysis: {
+      avgLevel: 16.8,
+      yearOnYearChange: -10.5,
+      monthOnMonthChange: -2.1,
+      trend: 'down'
+    },
+    subsidenceHotspots: [
+      { id: 'hs-11', name: '长安区沉降中心', location: '石家庄市长安区', cumulativeSubsidence: 162.3, annualRate: 30.2, riskLevel: 'high' },
+      { id: 'hs-12', name: '桥西区沉降带', location: '石家庄市桥西区', cumulativeSubsidence: 148.5, annualRate: 26.8, riskLevel: 'high' }
+    ],
+    complianceRate: 72.3,
+    recommendations: [
+      '加快长安区1号井周边压采方案审批，尽快启动实施',
+      '桥西区需加强工业用水管控，降低开采强度',
+      '建议在长安区、桥西区增设临时监测点，提升监测密度',
+      '组织开展石家庄市重点用水企业专项检查'
+    ]
+  },
+  {
+    id: 'report-6',
+    title: '石家庄市地下水超采监测诊断月报（2026年5月）',
+    reportDate: '2026-06-08',
+    regionCode: '130100',
+    regionName: '石家庄市',
+    level: 'monthly',
+    waterLevelAnalysis: {
+      avgLevel: 17.2,
+      yearOnYearChange: -9.8,
+      monthOnMonthChange: -1.8,
+      trend: 'down'
+    },
+    subsidenceHotspots: [
+      { id: 'hs-13', name: '石家庄沉降漏斗核心区', location: '长安区-桥西区交界', cumulativeSubsidence: 158.6, annualRate: 29.5, riskLevel: 'high' }
+    ],
+    complianceRate: 70.5,
+    recommendations: [
+      '全市5月合规率较上月下降2.3个百分点，需加大执法力度',
+      '建议启动长安区、桥西区作为市级重点管控区域',
+      '加快推进石家庄市节水改造项目落地实施'
+    ]
+  },
+  {
+    id: 'report-7',
+    title: '石家庄市长安区地下水监测诊断周报（第24周）',
+    reportDate: '2026-06-14',
+    regionCode: '130102',
+    regionName: '石家庄市长安区',
+    level: 'weekly',
+    waterLevelAnalysis: {
+      avgLevel: 15.2,
+      yearOnYearChange: -12.3,
+      monthOnMonthChange: -2.8,
+      trend: 'down'
+    },
+    subsidenceHotspots: [
+      { id: 'hs-14', name: '长安区1号井周边', location: '长安区1号井周边500米范围', cumulativeSubsidence: 175.2, annualRate: 32.5, riskLevel: 'high' }
+    ],
+    complianceRate: 65.8,
+    recommendations: [
+      '长安区1号井水位持续下降，需立即启动压采措施',
+      '建议对1号井周边工业企业实施限产限采',
+      '加快回灌井建设进度，争取本月底前投入使用'
+    ]
+  },
+  {
+    id: 'report-8',
+    title: '石家庄市桥西区地下水监测诊断周报（第24周）',
+    reportDate: '2026-06-14',
+    regionCode: '130104',
+    regionName: '石家庄市桥西区',
+    level: 'weekly',
+    waterLevelAnalysis: {
+      avgLevel: 17.5,
+      yearOnYearChange: -8.6,
+      monthOnMonthChange: -1.5,
+      trend: 'down'
+    },
+    subsidenceHotspots: [
+      { id: 'hs-15', name: '桥西区2号井区域', location: '桥西区2号井周边', cumulativeSubsidence: 135.6, annualRate: 24.2, riskLevel: 'high' }
+    ],
+    complianceRate: 74.2,
+    recommendations: [
+      '桥西区2号井水位下降趋势明显，需加强监测',
+      '建议调整桥西区开采计划，降低开采强度',
+      '组织桥西区重点用水企业节水培训'
+    ]
+  },
+  {
+    id: 'report-9',
+    title: '邯郸市地下水超采与地面沉降诊断周报（第24周）',
+    reportDate: '2026-06-14',
+    regionCode: '130400',
+    regionName: '邯郸市',
+    level: 'weekly',
+    waterLevelAnalysis: {
+      avgLevel: 19.2,
+      yearOnYearChange: -7.2,
+      monthOnMonthChange: -1.2,
+      trend: 'down'
+    },
+    subsidenceHotspots: [
+      { id: 'hs-16', name: '邯山区沉降中心', location: '邯郸市邯山区', cumulativeSubsidence: 92.5, annualRate: 23.6, riskLevel: 'high' }
+    ],
+    complianceRate: 75.6,
+    recommendations: [
+      '邯郸邯山区沉降速率持续偏高，需加快回灌工程进度',
+      '建议加强邯郸地区工业用水管控',
+      '增加邯山区监测井密度'
+    ]
+  },
+  {
+    id: 'report-10',
+    title: '保定市地下水监测诊断周报（第24周）',
+    reportDate: '2026-06-14',
+    regionCode: '130600',
+    regionName: '保定市',
+    level: 'weekly',
+    waterLevelAnalysis: {
+      avgLevel: 20.5,
+      yearOnYearChange: -5.2,
+      monthOnMonthChange: -0.8,
+      trend: 'down'
+    },
+    subsidenceHotspots: [
+      { id: 'hs-17', name: '竞秀区异常区', location: '保定市竞秀区', cumulativeSubsidence: 48.3, annualRate: 13.2, riskLevel: 'medium' }
+    ],
+    complianceRate: 82.5,
+    recommendations: [
+      '保定地区水位呈缓慢下降趋势，需持续关注',
+      '建议竞秀区1号井完成维护后加强监测',
+      '可适当增加保定地区监测频次'
+    ]
+  },
+  {
+    id: 'report-11',
+    title: '济南市地下水监测诊断周报（第24周）',
+    reportDate: '2026-06-14',
+    regionCode: '370100',
+    regionName: '济南市',
+    level: 'weekly',
+    waterLevelAnalysis: {
+      avgLevel: 23.5,
+      yearOnYearChange: -3.5,
+      monthOnMonthChange: -0.5,
+      trend: 'stable'
+    },
+    subsidenceHotspots: [
+      { id: 'hs-18', name: '历下区沉降区', location: '济南市历下区', cumulativeSubsidence: 69.2, annualRate: 16.5, riskLevel: 'medium' }
+    ],
+    complianceRate: 85.3,
+    recommendations: [
+      '历下区压采调整方案效果良好，继续保持',
+      '建议加强济南泉域保护区地下水保护力度',
+      '持续监测历下区沉降变化趋势'
     ]
   }
 ]
