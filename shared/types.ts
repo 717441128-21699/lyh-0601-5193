@@ -18,6 +18,7 @@ export type MonitoringWell = {
   province: string;
   city: string;
   district: string;
+  regionCode: string;
   aquifer: string;
   longitude: number;
   latitude: number;
@@ -87,10 +88,12 @@ export type Approval = {
   title: string;
   content: string;
   proposedBy: string;
+  regionCode: string;
+  regionName: string;
   status: ApprovalStatus;
-  stationApproval: ApprovalStep;
-  provincialApproval: ApprovalStep;
-  nationalApproval: ApprovalStep;
+  stationApproval?: ApprovalStep;
+  provincialApproval?: ApprovalStep;
+  nationalApproval?: ApprovalStep;
   createdAt: string;
 };
 
@@ -119,6 +122,22 @@ export type MiningPlan = {
 
 export type ReportLevel = 'weekly' | 'monthly';
 
+export type WaterLevelAnalysis = {
+  avgLevel: number;
+  yearOnYearChange: number;
+  monthOnMonthChange: number;
+  trend: 'up' | 'down' | 'stable';
+};
+
+export type SubsidenceHotspot = {
+  id: string;
+  name: string;
+  location: string;
+  cumulativeSubsidence: number;
+  annualRate: number;
+  riskLevel: 'low' | 'medium' | 'high';
+};
+
 export type DiagnosisReport = {
   id: string;
   title: string;
@@ -126,17 +145,27 @@ export type DiagnosisReport = {
   regionCode: string;
   regionName: string;
   level: ReportLevel;
-  waterLevelAnalysis: string;
-  subsidenceHotspots: string[];
+  waterLevelAnalysis: WaterLevelAnalysis;
+  subsidenceHotspots: SubsidenceHotspot[];
   complianceRate: number;
   recommendations: string[];
+  waterLevelTrend?: Array<{ month: string; avgLevel: number }>;
+  subsidenceTrend?: Array<{ month: string; subsidenceRate: number }>;
 };
 
 export type ProvinceStat = {
+  id?: string;
   province: string;
+  provinceCode?: string;
+  wellCount?: number;
+  averageWaterLevel?: number;
+  waterLevelChange?: number;
   overminingRate: number;
+  overExtractionRate?: number;
   subsidenceRate: number;
+  subsidenceArea?: number;
   warningCount: number;
+  grade?: 'severe' | 'moderate' | 'mild' | 'normal';
 };
 
 export type RegionStat = {

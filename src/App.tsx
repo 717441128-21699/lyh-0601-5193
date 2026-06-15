@@ -94,6 +94,7 @@ export default function App() {
           <Route path="approvals/:id" element={<ApprovalDetail />} />
           <Route path="mining-plans" element={<MiningPlan />} />
           <Route path="risk-prediction" element={<RiskPrediction />} />
+          <Route path="risk-prediction/:id" element={<RiskPrediction />} />
           <Route path="reports" element={<DiagnosisReport />} />
           <Route path="reports/:id" element={<ReportDetail />} />
           <Route path="system/users" element={<UserManagement />} />

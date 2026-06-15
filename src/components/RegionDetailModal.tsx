@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { X, Activity, MapPin, TrendingDown, AlertTriangle, Droplets } from 'lucide-react';
 import * as echarts from 'echarts';
-import type { ProvinceStat, MonitoringWell, WaterLevelRecord, SubsidenceRecord } from '@/mock';
+import type { ProvinceStat, MonitoringWell, WaterLevelRecord, SubsidenceRecord } from '@shared/types';
 
 interface RegionDetailModalProps {
   province: ProvinceStat;
@@ -33,8 +33,8 @@ export default function RegionDetailModal({
   }, [waterLevelRecords, provinceWells]);
 
   const provinceSubsidence = useMemo(
-    () => subsidenceRecords.filter((s) => s.province === province.province),
-    [subsidenceRecords, province.province]
+    () => subsidenceRecords,
+    [subsidenceRecords]
   );
 
   useEffect(() => {
@@ -42,22 +42,34 @@ export default function RegionDetailModal({
 
     const chart = echarts.init(waterLevelRef.current, 'dark');
 
-    const dates = [...new Set(provinceWaterRecords.map((r) => r.date))].sort().slice(-90);
+    const dates = [...new Set(provinceWaterRecords.map((r) => {
+      const ts = r.timestamp || (r as any).date;
+      return ts ? ts.slice(0, 10) : '';
+    }))].filter(Boolean).sort().slice(-90);
 
     const avgLevels = dates.map((date) => {
-      const dayRecords = provinceWaterRecords.filter((r) => r.date === date);
+      const dayRecords = provinceWaterRecords.filter((r) => {
+        const ts = r.timestamp || (r as any).date;
+        return ts && ts.slice(0, 10) === date;
+      });
       if (dayRecords.length === 0) return null;
       return Number((dayRecords.reduce((sum, r) => sum + r.waterLevel, 0) / dayRecords.length).toFixed(2));
     });
 
     const maxLevels = dates.map((date) => {
-      const dayRecords = provinceWaterRecords.filter((r) => r.date === date);
+      const dayRecords = provinceWaterRecords.filter((r) => {
+        const ts = r.timestamp || (r as any).date;
+        return ts && ts.slice(0, 10) === date;
+      });
       if (dayRecords.length === 0) return null;
       return Math.max(...dayRecords.map((r) => r.waterLevel));
     });
 
     const minLevels = dates.map((date) => {
-      const dayRecords = provinceWaterRecords.filter((r) => r.date === date);
+      const dayRecords = provinceWaterRecords.filter((r) => {
+        const ts = r.timestamp || (r as any).date;
+        return ts && ts.slice(0, 10) === date;
+      });
       if (dayRecords.length === 0) return null;
       return Math.min(...dayRecords.map((r) => r.waterLevel));
     });
@@ -237,7 +249,11 @@ export default function RegionDetailModal({
         borderColor: '#334155',
         textStyle: { color: '#E2E8F0' },
         formatter: (params: { value: unknown[] }) => {
-          const [, , depth, name, status] = params.value as [number, number, number, string, string];
+          const [, , depth, name, statusRaw] = params.value as [number, number, number, string, string];
+          let status = statusRaw;
+          if (status === 'active') status = '正常';
+          else if (status === 'maintenance') status = '维护中';
+          else if (status === 'inactive') status = '停用';
           return `
             <div style="font-weight:600;margin-bottom:4px">${name}</div>
             <div>井深: ${depth}m</div>
@@ -268,8 +284,8 @@ export default function RegionDetailModal({
           itemStyle: {
             color: (params: { value: unknown[] }) => {
               const status = (params.value as [number, number, number, string, string])[4];
-              if (status === '正常') return '#1A86FF';
-              if (status === '维护中') return '#FF8C00';
+              if (status === 'active' || status === '正常') return '#1A86FF';
+              if (status === 'maintenance' || status === '维护中') return '#FF8C00';
               return '#64748B';
             },
             opacity: 0.85,

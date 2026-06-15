@@ -17,13 +17,31 @@ import {
   Zap,
 } from 'lucide-react';
 import * as echarts from 'echarts';
-import { warnings, waterLevelRecords, subsidenceRecords, monitoringWells } from '@/mock';
-import type { Warning as MockWarning } from '@/mock';
+import { warningsApi, wellsApi, subsidenceApi } from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
+import type { Warning as ApiWarning, MonitoringWell, WaterLevelRecord, SubsidenceRecord } from '@shared/types';
 import { cn } from '@/lib/utils';
 
 type TabType = 'all' | 'pending' | 'processing' | 'resolved';
 
-interface WarningWithDetail extends MockWarning {
+interface WarningWithDetail {
+  id: string;
+  type: 'water_level' | 'subsidence';
+  level: 'red' | 'orange' | 'yellow';
+  title: string;
+  description: string;
+  province: string;
+  city: string;
+  relatedWellId?: string;
+  relatedStationId?: string;
+  value: number;
+  threshold: number;
+  status: 'pending' | 'confirmed' | 'processing' | 'resolved';
+  reportTime: string;
+  confirmTime?: string;
+  resolveTime?: string;
+  handler?: string;
+  remark?: string;
   relatedWellName?: string;
   relatedStationName?: string;
 }
@@ -71,8 +89,54 @@ const provinces = [
   { name: '陕西省', value: '陕西省' },
 ];
 
+const levelNumberToColor = (level: 1 | 2 | 3): 'red' | 'orange' | 'yellow' => {
+  if (level === 1) return 'red';
+  if (level === 2) return 'orange';
+  return 'yellow';
+};
+
+const warningTitles = {
+  water_level: [
+    '地下水位持续下降预警',
+    '水位超警戒阈值预警',
+    '含水层水位异常预警',
+    '水位快速下降预警',
+  ],
+  subsidence: [
+    '地面沉降速率超标预警',
+    '累计沉降量超限预警',
+    '沉降异常加速预警',
+    '区域沉降扩展预警',
+  ],
+};
+
+const adaptWarning = (w: ApiWarning, wells: MonitoringWell[]): WarningWithDetail => {
+  const levelColor = levelNumberToColor(w.level);
+  const relatedWellId = w.relatedWells?.[0];
+  const well = relatedWellId ? wells.find((mw) => mw.id === relatedWellId) : undefined;
+
+  return {
+    id: w.id,
+    type: w.type,
+    level: levelColor,
+    title: warningTitles[w.type][Math.floor(Math.random() * warningTitles[w.type].length)],
+    description: w.description,
+    province: w.regionName,
+    city: well?.city || '',
+    relatedWellId,
+    relatedStationId: w.type === 'subsidence' ? w.relatedWells?.[0] : undefined,
+    value: 0,
+    threshold: 0,
+    status: w.status,
+    reportTime: w.triggeredAt,
+    relatedWellName: well?.name,
+    relatedStationName: w.type === 'subsidence' ? '沉降监测站' : undefined,
+  };
+};
+
 export default function WarningCenter() {
   const chartRef = useRef<HTMLDivElement>(null);
+  const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState<TabType>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(true);
@@ -81,16 +145,106 @@ export default function WarningCenter() {
   const [regionFilter, setRegionFilter] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [apiWarnings, setApiWarnings] = useState<ApiWarning[]>([]);
+  const [wells, setWells] = useState<MonitoringWell[]>([]);
+  const [waterLevelRecords, setWaterLevelRecords] = useState<WaterLevelRecord[]>([]);
+  const [subsidenceRecords, setSubsidenceRecords] = useState<SubsidenceRecord[]>([]);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+
+  const loadData = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = user?.role !== 'national' && user?.regionCode
+        ? { regionCode: user.regionCode }
+        : undefined;
+
+      const [warningsRes, wellsRes] = await Promise.all([
+        warningsApi.getWarnings(params),
+        wellsApi.getWells(params),
+      ]);
+
+      if (warningsRes.success && warningsRes.data) {
+        setApiWarnings(warningsRes.data);
+      } else {
+        setError(warningsRes.error || '加载预警数据失败');
+      }
+
+      if (wellsRes.success && wellsRes.data) {
+        setWells(wellsRes.data);
+      }
+
+      const allWaterLevels: WaterLevelRecord[] = [];
+      if (wellsRes.success && wellsRes.data) {
+        const levelPromises = wellsRes.data.slice(0, 10).map((well) =>
+          wellsApi.getWaterLevels(well.id, { days: 90 }).then((res) => {
+            if (res.success && res.data) {
+              allWaterLevels.push(...res.data);
+            }
+          })
+        );
+        await Promise.all(levelPromises);
+      }
+      setWaterLevelRecords(allWaterLevels);
+
+      const subsidenceRes = await subsidenceApi.getRecords({ months: 12 });
+      if (subsidenceRes.success && subsidenceRes.data) {
+        setSubsidenceRecords(subsidenceRes.data);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '加载数据失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [user]);
+
+  const handleConfirmWarning = async (warningId: string) => {
+    setActionLoading(`confirm-${warningId}`);
+    try {
+      const res = await warningsApi.confirmWarning(warningId);
+      if (res.success) {
+        setApiWarnings((prev) =>
+          prev.map((w) => (w.id === warningId ? { ...w, status: 'confirmed' as const } : w))
+        );
+      } else {
+        setError(res.error || '确认预警失败');
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '确认预警失败');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleCreateApproval = async (warningId: string) => {
+    setActionLoading(`approval-${warningId}`);
+    try {
+      const res = await warningsApi.createApprovalFromWarning(warningId, {
+        proposedBy: user?.username,
+      });
+      if (res.success) {
+        setApiWarnings((prev) =>
+          prev.map((w) => (w.id === warningId ? { ...w, status: 'processing' as const } : w))
+        );
+      } else {
+        setError(res.error || '生成压采方案失败');
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '生成压采方案失败');
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
   const warningsWithDetail = useMemo<WarningWithDetail[]>(() => {
-    return warnings.map((w) => {
-      const well = w.relatedWellId ? monitoringWells.find((mw) => mw.id === w.relatedWellId) : undefined;
-      return {
-        ...w,
-        relatedWellName: well?.name,
-      };
-    });
-  }, []);
+    return apiWarnings.map((w) => adaptWarning(w, wells));
+  }, [apiWarnings, wells]);
 
   const filteredWarnings = useMemo(() => {
     return warningsWithDetail.filter((w) => {
@@ -107,11 +261,11 @@ export default function WarningCenter() {
   }, [warningsWithDetail, activeTab, levelFilter, typeFilter, regionFilter, startDate, endDate]);
 
   const stats = useMemo(() => ({
-    total: warnings.length,
-    pending: warnings.filter((w) => w.status === 'pending').length,
-    processing: warnings.filter((w) => ['confirmed', 'processing'].includes(w.status)).length,
-    resolved: warnings.filter((w) => w.status === 'resolved').length,
-  }), []);
+    total: apiWarnings.length,
+    pending: apiWarnings.filter((w) => w.status === 'pending').length,
+    processing: apiWarnings.filter((w) => ['confirmed', 'processing'].includes(w.status)).length,
+    resolved: apiWarnings.filter((w) => w.status === 'resolved').length,
+  }), [apiWarnings]);
 
   const expandedWarning = useMemo(
     () => (expandedId ? filteredWarnings.find((w) => w.id === expandedId) : null),
@@ -126,9 +280,9 @@ export default function WarningCenter() {
     if (expandedWarning.type === 'water_level') {
       const wellRecords = waterLevelRecords
         .filter((r) => r.wellId === expandedWarning.relatedWellId)
-        .sort((a, b) => a.date.localeCompare(b.date));
+        .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 
-      const dates = wellRecords.map((r) => r.date);
+      const dates = wellRecords.map((r) => r.timestamp.slice(0, 10));
       const levels = wellRecords.map((r) => r.waterLevel);
 
       chart.setOption({
@@ -167,23 +321,17 @@ export default function WarningCenter() {
                 { offset: 1, color: 'rgba(26, 134, 255, 0.02)' },
               ]),
             },
-            markLine: {
-              silent: true,
-              lineStyle: { color: '#E53935', type: 'dashed' },
-              data: [{ yAxis: expandedWarning.threshold, name: '预警阈值' }],
-              label: { formatter: '预警值', color: '#E53935' },
-            },
           },
         ],
       });
     } else {
       const stationRecords = subsidenceRecords
-        .filter((r) => r.stationId === expandedWarning.relatedStationId)
-        .sort((a, b) => a.month.localeCompare(b.month));
+        .filter((r) => r.pointId === expandedWarning.relatedStationId)
+        .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 
-      const months = stationRecords.map((r) => r.month);
+      const months = stationRecords.map((r) => r.timestamp.slice(0, 7));
       const cumulative = stationRecords.map((r) => r.cumulativeSubsidence);
-      const monthly = stationRecords.map((r) => r.monthlySubsidence);
+      const monthly = stationRecords.map((r) => r.subsidenceRate);
 
       chart.setOption({
         backgroundColor: 'transparent',
@@ -255,7 +403,7 @@ export default function WarningCenter() {
       window.removeEventListener('resize', handleResize);
       chart.dispose();
     };
-  }, [expandedWarning]);
+  }, [expandedWarning, waterLevelRecords, subsidenceRecords]);
 
   const formatTime = (iso: string) => {
     const d = new Date(iso);
@@ -400,8 +548,28 @@ export default function WarningCenter() {
             )}
           </div>
 
+          {error && (
+            <div className="px-4 py-3 bg-danger-500/10 border-b border-danger-500/30 flex items-center justify-between">
+              <span className="text-sm text-danger-400 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4" />
+                {error}
+              </span>
+              <button
+                onClick={() => setError(null)}
+                className="text-danger-400 hover:text-danger-300 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
           <div className="p-4 space-y-3 max-h-[calc(100vh-480px)] overflow-y-auto">
-            {filteredWarnings.length === 0 ? (
+            {loading ? (
+              <div className="py-16 text-center text-dark-400">
+                <Loader2 className="w-12 h-12 mx-auto mb-3 animate-spin opacity-60" />
+                <p>加载中...</p>
+              </div>
+            ) : filteredWarnings.length === 0 ? (
               <div className="py-16 text-center text-dark-400">
                 <AlertTriangle className="w-12 h-12 mx-auto mb-3 opacity-40" />
                 <p>暂无符合条件的预警信息</p>
@@ -412,6 +580,8 @@ export default function WarningCenter() {
                 const sc = statusConfig[w.status];
                 const TypeIcon = w.type === 'water_level' ? TrendingDown : Activity;
                 const isExpanded = expandedId === w.id;
+                const isConfirmLoading = actionLoading === `confirm-${w.id}`;
+                const isApprovalLoading = actionLoading === `approval-${w.id}`;
 
                 return (
                   <div
@@ -449,10 +619,6 @@ export default function WarningCenter() {
                             <span className="flex items-center gap-1">
                               <Clock className="w-3 h-3" />
                               {formatTime(w.reportTime)}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Zap className="w-3 h-3" />
-                              当前值 {w.value.toFixed(2)} / 阈值 {w.threshold.toFixed(2)}
                             </span>
                           </div>
                         </div>
@@ -509,7 +675,7 @@ export default function WarningCenter() {
                             <div className="space-y-2">
                               <div className="p-3 bg-dark-700/50 rounded-lg border border-dark-600/50">
                                 <p className="text-sm text-white font-medium">压采方案审批</p>
-                                <p className="text-xs text-dark-400 mt-1">邯郸市地下水压采应急方案</p>
+                                <p className="text-xs text-dark-400 mt-1">地下水压采应急方案</p>
                                 <div className="flex items-center gap-2 mt-2">
                                   <span className="text-xs px-2 py-0.5 rounded bg-warning-500/15 text-warning-500">
                                     审批中
@@ -526,12 +692,34 @@ export default function WarningCenter() {
 
                         {w.status === 'pending' && (
                           <div className="flex items-center gap-3 pt-2">
-                            <button className="flex-1 py-2.5 bg-primary-500/20 border border-primary-500/40 rounded-lg text-primary-400 hover:bg-primary-500/30 transition-all flex items-center justify-center gap-2 text-sm font-medium">
-                              <CheckCircle className="w-4 h-4" />
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleConfirmWarning(w.id);
+                              }}
+                              disabled={isConfirmLoading || isApprovalLoading}
+                              className="flex-1 py-2.5 bg-primary-500/20 border border-primary-500/40 rounded-lg text-primary-400 hover:bg-primary-500/30 transition-all flex items-center justify-center gap-2 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              {isConfirmLoading ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <CheckCircle className="w-4 h-4" />
+                              )}
                               确认预警
                             </button>
-                            <button className="flex-1 py-2.5 bg-warning-500/20 border border-warning-500/40 rounded-lg text-warning-500 hover:bg-warning-500/30 transition-all flex items-center justify-center gap-2 text-sm font-medium">
-                              <FileText className="w-4 h-4" />
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCreateApproval(w.id);
+                              }}
+                              disabled={isConfirmLoading || isApprovalLoading}
+                              className="flex-1 py-2.5 bg-warning-500/20 border border-warning-500/40 rounded-lg text-warning-500 hover:bg-warning-500/30 transition-all flex items-center justify-center gap-2 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              {isApprovalLoading ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <FileText className="w-4 h-4" />
+                              )}
                               生成压采方案
                             </button>
                             <button className="px-4 py-2.5 bg-dark-700 border border-dark-600 rounded-lg text-dark-300 hover:text-white hover:border-dark-500 transition-all flex items-center gap-2 text-sm">

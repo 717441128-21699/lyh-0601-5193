@@ -112,7 +112,7 @@ export const authApi = {
 };
 
 export const wellsApi = {
-  getWells: (params?: { province?: string; aquifer?: string; status?: WellStatus }) =>
+  getWells: (params?: { province?: string; aquifer?: string; status?: WellStatus; regionCode?: string }) =>
     request<MonitoringWell[]>('/wells', {
       method: 'GET',
       params,
@@ -177,10 +177,16 @@ export const warningsApi = {
       method: 'POST',
       body: data,
     }),
+
+  createApprovalFromWarning: (id: string, data?: { proposedBy?: string; type?: ApprovalType; title?: string; content?: string }) =>
+    request<{ data: Approval; warning?: Warning; message?: string }>(`/warnings/${id}/create-approval`, {
+      method: 'POST',
+      body: data,
+    }),
 };
 
 export const approvalsApi = {
-  getApprovals: (params?: { type?: ApprovalType; status?: ApprovalStatus; warningId?: string }) =>
+  getApprovals: (params?: { type?: ApprovalType; status?: ApprovalStatus; warningId?: string; regionCode?: string }) =>
     request<Approval[]>('/approvals', {
       method: 'GET',
       params,

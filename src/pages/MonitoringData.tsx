@@ -18,9 +18,12 @@ import {
 } from 'lucide-react';
 import * as echarts from 'echarts';
 import DataTable, { type Column } from '@/components/ui/DataTable';
-import { monitoringWells, waterLevelRecords } from '@/mock';
+import { waterLevelRecords } from '@/mock';
 import type { MonitoringWell as MockWell, WaterLevelRecord } from '@/mock';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/authStore';
+import { wellsApi } from '@/services/api';
+import type { MonitoringWell } from '@shared/types';
 
 interface WellWithLatest extends MockWell {
   latestLevel: number;
@@ -51,6 +54,7 @@ const aquiferTypes = [
 
 export default function MonitoringData() {
   const navigate = useNavigate();
+  const { user } = useAuthStore();
   const trendRef = useRef<HTMLDivElement>(null);
   const [selectedWell, setSelectedWell] = useState<WellWithLatest | null>(null);
   const [province, setProvince] = useState('');
@@ -60,6 +64,29 @@ export default function MonitoringData() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [showFilters, setShowFilters] = useState(true);
+  const [monitoringWells, setMonitoringWells] = useState<MonitoringWell[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadWells = async () => {
+      setLoading(true);
+      try {
+        const params: Record<string, string> = {};
+        if (user && user.role !== 'national') {
+          params.regionCode = user.regionCode;
+        }
+        const res = await wellsApi.getWells(params);
+        if (res.success && res.data) {
+          setMonitoringWells(res.data);
+        }
+      } catch (error) {
+        console.error('加载监测井数据失败:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadWells();
+  }, [user?.role, user?.regionCode]);
 
   const cities = useMemo(() => {
     if (!province) return [{ name: '全部', value: '' }];
@@ -67,10 +94,10 @@ export default function MonitoringData() {
       monitoringWells.filter((w) => w.province === province).map((w) => w.city)
     );
     return [{ name: '全部', value: '' }, ...Array.from(citiesSet).map((c) => ({ name: c, value: c }))];
-  }, [province]);
+  }, [province, monitoringWells]);
 
   const wellsWithLatest = useMemo<WellWithLatest[]>(() => {
-    return monitoringWells.map((well) => {
+    return monitoringWells.map((well: any) => {
       const wellRecords = waterLevelRecords.filter((r) => r.wellId === well.id);
       const latest = wellRecords[wellRecords.length - 1];
       return {
@@ -81,7 +108,7 @@ export default function MonitoringData() {
         latestTime: latest?.date ?? '-',
       };
     });
-  }, []);
+  }, [monitoringWells]);
 
   const filteredWells = useMemo(() => {
     return wellsWithLatest.filter((well) => {

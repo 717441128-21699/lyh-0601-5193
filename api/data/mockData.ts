@@ -16,6 +16,7 @@ export interface MonitoringWell {
   province: string
   city: string
   district: string
+  regionCode: string
   aquifer: string
   longitude: number
   latitude: number
@@ -61,6 +62,8 @@ export interface Approval {
   title: string
   content: string
   proposedBy: string
+  regionCode: string
+  regionName: string
   status: 'station_pending' | 'provincial_pending' | 'national_pending' | 'approved' | 'rejected'
   stationApproval?: { approved: boolean; comment: string; approvedBy: string; approvedAt: string }
   provincialApproval?: { approved: boolean; comment: string; approvedBy: string; approvedAt: string }
@@ -182,6 +185,7 @@ export const monitoringWells: MonitoringWell[] = [
     province: '河北省',
     city: '石家庄市',
     district: '长安区',
+    regionCode: '130102',
     aquifer: '第四系含水层',
     longitude: 114.52,
     latitude: 38.05,
@@ -195,6 +199,7 @@ export const monitoringWells: MonitoringWell[] = [
     province: '河北省',
     city: '石家庄市',
     district: '桥西区',
+    regionCode: '130104',
     aquifer: '第四系含水层',
     longitude: 114.46,
     latitude: 38.02,
@@ -208,6 +213,7 @@ export const monitoringWells: MonitoringWell[] = [
     province: '河北省',
     city: '邯郸市',
     district: '邯山区',
+    regionCode: '130402',
     aquifer: '奥陶系含水层',
     longitude: 114.49,
     latitude: 36.60,
@@ -221,6 +227,7 @@ export const monitoringWells: MonitoringWell[] = [
     province: '河北省',
     city: '保定市',
     district: '竞秀区',
+    regionCode: '130602',
     aquifer: '第四系含水层',
     longitude: 115.48,
     latitude: 38.87,
@@ -234,6 +241,7 @@ export const monitoringWells: MonitoringWell[] = [
     province: '山东省',
     city: '济南市',
     district: '历下区',
+    regionCode: '370102',
     aquifer: '寒武系含水层',
     longitude: 117.02,
     latitude: 36.67,
@@ -247,6 +255,7 @@ export const monitoringWells: MonitoringWell[] = [
     province: '山东省',
     city: '青岛市',
     district: '城阳区',
+    regionCode: '370214',
     aquifer: '第四系含水层',
     longitude: 120.39,
     latitude: 36.31,
@@ -260,6 +269,7 @@ export const monitoringWells: MonitoringWell[] = [
     province: '山西省',
     city: '太原市',
     district: '小店区',
+    regionCode: '140105',
     aquifer: '第四系含水层',
     longitude: 112.55,
     latitude: 37.80,
@@ -273,6 +283,7 @@ export const monitoringWells: MonitoringWell[] = [
     province: '河南省',
     city: '郑州市',
     district: '金水区',
+    regionCode: '410105',
     aquifer: '第四系含水层',
     longitude: 113.66,
     latitude: 34.76,
@@ -286,6 +297,7 @@ export const monitoringWells: MonitoringWell[] = [
     province: '北京市',
     city: '北京市',
     district: '通州区',
+    regionCode: '110112',
     aquifer: '第四系含水层',
     longitude: 116.66,
     latitude: 39.91,
@@ -299,6 +311,7 @@ export const monitoringWells: MonitoringWell[] = [
     province: '天津市',
     city: '天津市',
     district: '滨海新区',
+    regionCode: '120116',
     aquifer: '新近系含水层',
     longitude: 117.70,
     latitude: 39.03,
@@ -462,6 +475,8 @@ export const approvals: Approval[] = [
     title: '石家庄市长安区地下水压采方案',
     content: '建议对长安区1号井周边工业用水企业实施压采，计划压采量为每月5000立方米，同时启动回灌井补水措施。预计实施后3个月内水位可恢复至安全水平。',
     proposedBy: 'station_01',
+    regionCode: '130102',
+    regionName: '石家庄市长安区',
     status: 'station_pending',
     createdAt: '2026-06-11T09:00:00.000Z'
   },
@@ -472,6 +487,8 @@ export const approvals: Approval[] = [
     title: '邯郸市邯山区地下水回灌工程方案',
     content: '针对邯郸邯山区沉降严重问题，建议在沉降漏斗中心区域新建2口回灌井，年回灌量100万立方米，同时加强周边企业用水管控。',
     proposedBy: 'hebei_admin',
+    regionCode: '130402',
+    regionName: '邯郸市邯山区',
     status: 'provincial_pending',
     stationApproval: {
       approved: true,
@@ -488,6 +505,8 @@ export const approvals: Approval[] = [
     title: '济南市历下区压采调整方案',
     content: '历下区部分企业已完成节水改造，建议调整压采指标，将原压采量从30%降至20%，兼顾经济发展与水资源保护。',
     proposedBy: 'shandong_admin',
+    regionCode: '370102',
+    regionName: '济南市历下区',
     status: 'approved',
     stationApproval: {
       approved: true,

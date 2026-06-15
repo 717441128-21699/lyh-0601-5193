@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 import { approvalsApi } from '@/services/api';
 import ApprovalFlow from '@/components/ApprovalFlow';
 import type { Approval, ApprovalType, ApprovalStatus } from '@shared/types';
+import { useAuthStore } from '@/store/authStore';
 
 type TabKey = 'pending' | 'my' | 'completed' | 'all';
 
@@ -68,6 +69,7 @@ function getProgressPercent(status: ApprovalStatus): number {
 
 export default function ApprovalManagement() {
   const navigate = useNavigate();
+  const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState<TabKey>('pending');
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const [loading, setLoading] = useState(false);
@@ -78,23 +80,18 @@ export default function ApprovalManagement() {
     dateRange: '',
   });
 
-  const user = useMemo(() => {
-    try {
-      const stored = localStorage.getItem('user');
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  }, []);
-
   useEffect(() => {
     fetchApprovals();
-  }, [activeTab]);
+  }, [activeTab, user?.role, user?.regionCode]);
 
   const fetchApprovals = async () => {
     setLoading(true);
     try {
-      const res = await approvalsApi.getApprovals();
+      const params: Record<string, string> = {};
+      if (user && user.role !== 'national') {
+        params.regionCode = user.regionCode;
+      }
+      const res = await approvalsApi.getApprovals(params);
       if (res.success && res.data) {
         setApprovals(res.data);
       }
@@ -306,7 +303,7 @@ export default function ApprovalManagement() {
                 return (
                   <div
                     key={approval.id}
-                    onClick={() => navigate(`/approval/${approval.id}`)}
+                    onClick={() => navigate(`/approvals/${approval.id}`)}
                     className="card cursor-pointer hover:border-primary-500/50 transition-all group"
                   >
                     <div className="flex items-start gap-5">

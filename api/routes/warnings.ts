@@ -1,6 +1,6 @@
 
 import { Router, type Request, type Response } from 'express'
-import { warnings, type Warning } from '../data/mockData.js'
+import { warnings, approvals, type Warning, type Approval } from '../data/mockData.js'
 
 const router = Router()
 
@@ -106,6 +106,75 @@ router.post('/:id/confirm', async (req: Request, res: Response): Promise<void> =
     res.status(500).json({
       success: false,
       error: '确认预警失败'
+    })
+  }
+})
+
+router.post('/:id/create-approval', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params
+    const { proposedBy = 'system', type = 'pumping_reduction', title, content } = req.body
+
+    const warningIndex = warnings.findIndex(w => w.id === id)
+
+    if (warningIndex === -1) {
+      res.status(404).json({
+        success: false,
+        error: '预警不存在'
+      })
+      return
+    }
+
+    if (warnings[warningIndex].status === 'resolved' || warnings[warningIndex].status === 'processing') {
+      res.status(400).json({
+        success: false,
+        error: '当前预警状态不支持生成方案'
+      })
+      return
+    }
+
+    const warning = warnings[warningIndex]
+
+    const existingApproval = approvals.find(a => a.warningId === id)
+    if (existingApproval) {
+      res.json({
+        success: true,
+        data: existingApproval,
+        message: '审批方案已存在'
+      })
+      return
+    }
+
+    const newApproval: Approval = {
+      id: `app-${Date.now()}`,
+      warningId: id,
+      type: type as 'pumping_reduction' | 'recharge',
+      title: title || `${warning.regionName}${type === 'pumping_reduction' ? '地下水压采' : '回灌'}方案`,
+      content: content || `针对预警"${warning.description}"，建议实施${type === 'pumping_reduction' ? '压采' : '回灌'}措施。`,
+      proposedBy,
+      regionCode: warning.regionCode,
+      regionName: warning.regionName,
+      status: 'station_pending',
+      createdAt: new Date().toISOString()
+    }
+
+    approvals.unshift(newApproval)
+
+    warnings[warningIndex] = {
+      ...warning,
+      status: 'processing'
+    }
+
+    res.json({
+      success: true,
+      data: newApproval,
+      warning: warnings[warningIndex],
+      message: '压采方案已生成，等待审批'
+    })
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: '生成审批方案失败'
     })
   }
 })

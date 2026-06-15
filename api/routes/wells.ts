@@ -6,7 +6,7 @@ const router = Router()
 
 router.get('/', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { province, aquifer, status } = req.query
+    const { province, aquifer, status, regionCode } = req.query
 
     let wells: MonitoringWell[] = [...monitoringWells]
 
@@ -20,6 +20,10 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
 
     if (status) {
       wells = wells.filter(w => w.status === status)
+    }
+
+    if (regionCode) {
+      wells = wells.filter(w => w.regionCode.startsWith(regionCode as string))
     }
 
     res.json({

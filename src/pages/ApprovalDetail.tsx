@@ -22,7 +22,8 @@ import {
 import { cn } from '@/lib/utils';
 import { approvalsApi } from '@/services/api';
 import ApprovalFlow from '@/components/ApprovalFlow';
-import type { Approval, ApprovalType, ApprovalStatus, UserRole } from '@shared/types';
+import type { Approval, ApprovalType, ApprovalStatus, UserRole, ApprovalStep } from '@shared/types';
+import { useAuthStore } from '@/store/authStore';
 
 const typeLabels: Record<ApprovalType, string> = {
   pumping_reduction: '压采方案',
@@ -61,19 +62,11 @@ interface TimelineItem {
 export default function ApprovalDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuthStore();
   const [approval, setApproval] = useState<(Approval & { proposerName?: string }) | null>(null);
   const [loading, setLoading] = useState(true);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
-
-  const user = useMemo(() => {
-    try {
-      const stored = localStorage.getItem('user');
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  }, []);
 
   const fetchDetail = useCallback(async () => {
     setLoading(true);
@@ -181,14 +174,15 @@ export default function ApprovalDetail() {
     ];
 
     stages.forEach((stage) => {
-      if (stage.step.approvedAt) {
+      const stepData = (stage.step || {}) as ApprovalStep;
+      if (stepData.approvedAt) {
         items.push({
           id: stage.key,
           title: stage.title,
-          time: stage.step.approvedAt,
-          user: stage.step.approvedBy,
-          comment: stage.step.comment,
-          status: stage.step.approved === false ? 'rejected' : 'completed',
+          time: stepData.approvedAt,
+          user: stepData.approvedBy,
+          comment: stepData.comment,
+          status: stepData.approved === false ? 'rejected' : 'completed',
         });
       } else if (approval.status === stage.pendingStatus) {
         items.push({
@@ -209,11 +203,12 @@ export default function ApprovalDetail() {
     });
 
     if (approval.status === 'approved') {
+      const nationalStep = (approval.nationalApproval || {}) as ApprovalStep;
       items.push({
         id: 'done',
         title: '审批完成',
-        time: approval.nationalApproval.approvedAt || approval.createdAt,
-        user: approval.nationalApproval.approvedBy,
+        time: nationalStep.approvedAt || approval.createdAt,
+        user: nationalStep.approvedBy,
         status: 'completed',
         comment: '方案已通过全部审批流程',
       });
@@ -243,7 +238,7 @@ export default function ApprovalDetail() {
           <AlertCircle className="w-12 h-12 text-dark-600 mx-auto mb-3" />
           <p className="text-dark-400">审批记录不存在</p>
           <button
-            onClick={() => navigate('/approval')}
+            onClick={() => navigate('/approvals')}
             className="mt-4 px-4 py-2 bg-primary-500/20 text-primary-400 rounded-lg text-sm hover:bg-primary-500/30 transition-colors"
           >
             返回列表
@@ -275,7 +270,7 @@ export default function ApprovalDetail() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <button
-                  onClick={() => navigate('/approval')}
+                  onClick={() => navigate('/approvals')}
                   className="flex items-center gap-1.5 text-dark-400 hover:text-white transition-colors"
                 >
                   <ArrowLeft className="w-5 h-5" />
@@ -552,13 +547,14 @@ export default function ApprovalDetail() {
                         step: approval.nationalApproval,
                       },
                     ].map((node) => {
-                      const isCompleted = !!node.step.approvedAt;
+                      const stepData = (node.step || {}) as ApprovalStep;
+                      const isCompleted = !!stepData.approvedAt;
                       const isCurrent =
                         !isCompleted &&
                         ((node.key === 'station' && approval.status === 'station_pending') ||
                           (node.key === 'provincial' && approval.status === 'provincial_pending') ||
                           (node.key === 'national' && approval.status === 'national_pending'));
-                      const isRejected = node.step.approved === false;
+                      const isRejected = stepData.approved === false;
 
                       return (
                         <div
@@ -593,7 +589,7 @@ export default function ApprovalDetail() {
                               <div className="flex items-center gap-2 text-xs">
                                 <User className="w-3 h-3 text-dark-500" />
                                 <span className="text-dark-400">
-                                  审批人: <span className="text-white">{node.step.approvedBy}</span>
+                                  审批人: <span className="text-white">{stepData.approvedBy}</span>
                                 </span>
                               </div>
                               <div className="flex items-center gap-2 text-xs">
@@ -601,14 +597,14 @@ export default function ApprovalDetail() {
                                 <span className="text-dark-400">
                                   时间:{' '}
                                   <span className="text-white">
-                                    {new Date(node.step.approvedAt!).toLocaleString('zh-CN')}
+                                    {stepData.approvedAt ? new Date(stepData.approvedAt).toLocaleString('zh-CN') : '-'}
                                   </span>
                                 </span>
                               </div>
-                              {node.step.comment && (
+                              {stepData.comment && (
                                 <div className="flex items-start gap-2 text-xs mt-2">
                                   <MessageSquare className="w-3 h-3 text-dark-500 mt-0.5 flex-shrink-0" />
-                                  <span className="text-dark-400 italic">"{node.step.comment}"</span>
+                                  <span className="text-dark-400 italic">"{stepData.comment}"</span>
                                 </div>
                               )}
                             </div>

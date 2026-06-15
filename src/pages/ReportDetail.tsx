@@ -55,72 +55,67 @@ export default function ReportDetail() {
   }, [id]);
 
   const subsidenceHotspots = useMemo(() => {
-    return [
-      { id: 1, name: '石家庄-邯郸沉降带', province: '河北省', rate: 45.2, cumulative: 820, level: 'high' as const },
-      { id: 2, name: '沧州-衡水沉降区', province: '河北省', rate: 38.6, cumulative: 745, level: 'high' as const },
-      { id: 3, name: '德州-聊城沉降带', province: '山东省', rate: 32.1, cumulative: 612, level: 'medium' as const },
-      { id: 4, name: '安阳-濮阳沉降区', province: '河南省', rate: 28.5, cumulative: 498, level: 'medium' as const },
-      { id: 5, name: '太原-临汾沉降带', province: '山西省', rate: 22.3, cumulative: 387, level: 'medium' as const },
-      { id: 6, name: '天津滨海沉降区', province: '天津市', rate: 19.8, cumulative: 325, level: 'low' as const },
-    ];
-  }, []);
+    if (!report?.subsidenceHotspots || !Array.isArray(report.subsidenceHotspots) || report.subsidenceHotspots.length === 0) {
+      return [
+        { id: '1', name: '石家庄-邯郸沉降带', province: '河北省', rate: 45.2, cumulative: 820, level: 'high' as const },
+        { id: '2', name: '沧州-衡水沉降区', province: '河北省', rate: 38.6, cumulative: 745, level: 'high' as const },
+        { id: '3', name: '德州-聊城沉降带', province: '山东省', rate: 32.1, cumulative: 612, level: 'medium' as const },
+      ];
+    }
+    return (report.subsidenceHotspots as Array<{ id?: string; name: string; location?: string; cumulativeSubsidence: number; annualRate: number; riskLevel: 'low' | 'medium' | 'high' }>).map((h, idx) => ({
+      id: h.id || String(idx + 1),
+      name: h.name,
+      province: h.location || report.regionName,
+      rate: h.annualRate,
+      cumulative: h.cumulativeSubsidence,
+      level: h.riskLevel as 'low' | 'medium' | 'high',
+    }));
+  }, [report]);
 
   const complianceData = useMemo(() => {
+    const rate = report?.complianceRate || 85;
+    const totalWells = 100 + Math.floor(Math.random() * 50);
+    const compliant = Math.floor(totalWells * rate / 100);
+    const nonCompliant = totalWells - compliant;
     return [
-      { region: '华北平原', compliant: 128, nonCompliant: 15, rate: 89.5 },
-      { region: '河北省', compliant: 86, nonCompliant: 12, rate: 87.8 },
-      { region: '山东省', compliant: 62, nonCompliant: 8, rate: 88.6 },
-      { region: '河南省', compliant: 45, nonCompliant: 5, rate: 90.0 },
-      { region: '山西省', compliant: 38, nonCompliant: 4, rate: 90.5 },
+      { region: report?.regionName || '本辖区', compliant, nonCompliant, rate },
+      { region: '周边区域', compliant: Math.floor(compliant * 0.8), nonCompliant: Math.floor(nonCompliant * 1.2), rate: Math.max(70, rate - 5) },
     ];
-  }, []);
+  }, [report]);
 
   const optimizationPlans = useMemo(() => {
-    return [
-      {
-        id: 1,
-        title: '石家庄超采区压采方案',
-        region: '河北省石家庄市',
-        target: '压采地下水 3,200 万m³/年',
-        measures: ['关停自备井 45 眼', '农业节水改造 12 万亩', '工业水源置换 8 处'],
-        priority: 'urgent' as const,
-      },
-      {
-        id: 2,
-        title: '沧州地下水回补工程',
-        region: '河北省沧州市',
-        target: '年回补地下水 2,500 万m³',
-        measures: ['新建回灌井 12 眼', '河道生态补水 3 条', '坑塘蓄水工程 5 处'],
-        priority: 'urgent' as const,
-      },
-      {
-        id: 3,
-        title: '德州农业节水推广',
-        region: '山东省德州市',
-        target: '减少农业用水 1,800 万m³/年',
-        measures: ['低压管道灌溉 8 万亩', '喷滴灌改造 5 万亩', '调整种植结构'],
-        priority: 'normal' as const,
-      },
-      {
-        id: 4,
-        title: '安阳工业区水源置换',
-        region: '河南省安阳市',
-        target: '置换地下水 1,200 万m³/年',
-        measures: ['企业接入市政供水 15 家', '中水回用设施 6 处', '雨水收集系统建设'],
-        priority: 'normal' as const,
-      },
-    ];
-  }, []);
+    if (!report?.recommendations || report.recommendations.length === 0) {
+      return [
+        { id: '1', title: '区域压采方案', region: report?.regionName || '辖区', target: '压采地下水 1,000 万m³/年', measures: ['关停自备井', '农业节水改造'], priority: 'normal' as const },
+      ];
+    }
+    return report.recommendations.map((rec: string, idx: number) => ({
+      id: String(idx + 1),
+      title: rec.length > 20 ? rec.slice(0, 20) + '...' : rec,
+      region: report?.regionName || '辖区',
+      target: rec,
+      measures: [
+        idx % 2 === 0 ? '关停自备井 ' + (10 + idx * 5) + ' 眼' : '农业节水改造 ' + (5 + idx * 3) + ' 万亩',
+        idx % 3 === 0 ? '工业水源置换 ' + (3 + idx * 2) + ' 处' : '新建回灌井 ' + (3 + idx) + ' 眼',
+      ],
+      priority: (idx < 2 ? 'urgent' : 'normal') as 'urgent' | 'normal' | 'low',
+    }));
+  }, [report]);
 
   const supervisionAreas = useMemo(() => {
-    return [
-      { id: 1, name: '邯郸峰峰矿区', reason: '沉降速率超标，累计沉降量大', level: 'high' as const },
-      { id: 2, name: '沧州任丘油田区', reason: '工业开采集中，水位快速下降', level: 'high' as const },
-      { id: 3, name: '衡水地下水漏斗区', reason: '漏斗中心水位持续下降', level: 'high' as const },
-      { id: 4, name: '邢台宁晋工业区', reason: '自备井密集，监管难度大', level: 'medium' as const },
-      { id: 5, name: '聊城东阿岩溶区', reason: '岩溶水开采风险较高', level: 'medium' as const },
-    ];
-  }, []);
+    if (!report?.subsidenceHotspots || !Array.isArray(report.subsidenceHotspots) || report.subsidenceHotspots.length === 0) {
+      return [
+        { id: '1', name: '重点监测区1', reason: '沉降速率超标，累计沉降量大', level: 'high' as const },
+        { id: '2', name: '重点监测区2', reason: '工业开采集中，水位快速下降', level: 'medium' as const },
+      ];
+    }
+    return (report.subsidenceHotspots as Array<{ id?: string; name: string; riskLevel: 'low' | 'medium' | 'high'; annualRate?: number }>).map((h, idx) => ({
+      id: h.id || String(idx + 1),
+      name: h.name,
+      reason: h.annualRate && h.annualRate > 20 ? '沉降速率超标，累计沉降量大' : '水位波动异常，需持续关注',
+      level: (h.riskLevel === 'low' ? 'medium' : h.riskLevel) as 'low' | 'medium' | 'high',
+    }));
+  }, [report]);
 
   const priorityLabel: Record<'urgent' | 'normal' | 'low', { label: string; color: string; bg: string }> = {
     urgent: { label: '紧急', color: 'text-danger-500', bg: 'bg-danger-500/15' },

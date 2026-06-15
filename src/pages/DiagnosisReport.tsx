@@ -16,6 +16,7 @@ import {
 import { reportsApi } from '@/services/api';
 import type { ReportLevel } from '@shared/types';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/authStore';
 
 interface ReportListItem {
   id: string;
@@ -36,6 +37,7 @@ const levelMap: Record<ReportLevel, { label: string; color: string; bg: string; 
 
 export default function DiagnosisReport() {
   const navigate = useNavigate();
+  const { user } = useAuthStore();
   const [reports, setReports] = useState<ReportListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [level, setLevel] = useState<ReportLevel | 'all'>('all');
@@ -51,13 +53,16 @@ export default function DiagnosisReport() {
     if (region !== 'all') params.regionCode = region;
     if (startDate) params.startDate = startDate;
     if (endDate) params.endDate = endDate;
+    if (user && user.role !== 'national') {
+      params.regionCode = user.regionCode;
+    }
 
     const res = await reportsApi.getReports(params);
     if (res.success && res.data) {
       setReports(res.data as ReportListItem[]);
     }
     setLoading(false);
-  }, [level, region, startDate, endDate]);
+  }, [level, region, startDate, endDate, user]);
 
   useEffect(() => {
     loadReports();
@@ -247,7 +252,7 @@ export default function DiagnosisReport() {
                 return (
                   <div
                     key={report.id}
-                    onClick={() => navigate(`/report-detail/${report.id}`)}
+                    onClick={() => navigate(`/reports/${report.id}`)}
                     className="group bg-dark-800/60 backdrop-blur border border-dark-600 rounded-xl p-5 cursor-pointer hover:border-primary-500/50 hover:shadow-glow-primary transition-all duration-300 overflow-hidden relative"
                   >
                     <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-primary-500/10 to-transparent rounded-full -translate-y-1/2 translate-x-1/2 pointer-events-none" />

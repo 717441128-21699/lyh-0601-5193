@@ -7,17 +7,11 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import * as echarts from 'echarts';
-import {
-  provinceStats,
-  monitoringWells,
-  waterLevelRecords,
-  subsidenceRecords,
-  warnings,
-} from '@/mock';
-import type { ProvinceStat } from '@/mock';
+import type { ProvinceStat, MonitoringWell, WaterLevelRecord, SubsidenceRecord, Warning } from '@shared/types';
 import { useAuthStore } from '@/store/authStore';
 import RegionDetailModal from '@/components/RegionDetailModal';
 import StatCard from '@/components/ui/StatCard';
+import { wellsApi, warningsApi, reportsApi, approvalsApi, plansApi, statsApi } from '@/services/api';
 
 const provinceCoords: Record<string, [number, number]> = {
   '北京市': [116.4, 39.9],
@@ -68,40 +62,96 @@ export default function Dashboard() {
   const mapChartRef = useRef<echarts.ECharts | null>(null);
   const trendChartRef = useRef<echarts.ECharts | null>(null);
   const [selectedProvince, setSelectedProvince] = useState<ProvinceStat | null>(null);
+  const [provinceStats, setProvinceStats] = useState<ProvinceStat[]>([]);
+  const [monitoringWells, setMonitoringWells] = useState<MonitoringWell[]>([]);
+  const [waterLevelRecords, setWaterLevelRecords] = useState<WaterLevelRecord[]>([]);
+  const [subsidenceRecords, setSubsidenceRecords] = useState<SubsidenceRecord[]>([]);
+  const [warnings, setWarnings] = useState<Warning[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const regionParams = user && user.role !== 'national' ? { regionCode: user.regionCode } : {};
+
+  useEffect(() => {
+    const loadAllData = async () => {
+      setLoading(true);
+      try {
+        const [wellsRes, warningsRes, reportsRes, approvalsRes, plansRes, statsRes] = await Promise.all([
+          wellsApi.getWells(regionParams),
+          warningsApi.getWarnings(regionParams),
+          reportsApi.getReports(regionParams),
+          approvalsApi.getApprovals(regionParams),
+          plansApi.getPlans(regionParams),
+          statsApi.getOverview(),
+        ]);
+
+        if (wellsRes.success && wellsRes.data) {
+          setMonitoringWells(wellsRes.data);
+        }
+        if (warningsRes.success && warningsRes.data) {
+          setWarnings(warningsRes.data);
+        }
+        if (statsRes.success && statsRes.data) {
+          const stats = statsRes.data;
+          if (stats.provinceStats) {
+            const mappedProvinceStats: ProvinceStat[] = stats.provinceStats.map((p: any) => ({
+              province: p.name || p.province,
+              overminingRate: p.overminingRate || 0,
+              overExtractionRate: p.overminingRate || 0,
+              subsidenceRate: p.avgSubsidenceRate || 0,
+              wellCount: p.wellCount || 0,
+              warningCount: p.warningCount || 0,
+            }));
+            setProvinceStats(mappedProvinceStats);
+          }
+        }
+      } catch (error) {
+        console.error('加载Dashboard数据失败:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadAllData();
+  }, [user?.role, user?.regionCode]);
 
   const totalWells = useMemo(
     () => provinceStats.reduce((sum, p) => sum + p.wellCount, 0),
-    []
+    [provinceStats]
   );
 
   const overExtractionCount = useMemo(
     () => provinceStats.filter((p) => p.overExtractionRate > 20).length,
-    []
+    [provinceStats]
   );
 
   const activeWarnings = useMemo(
     () => warnings.filter((w) => w.status !== 'resolved').length,
-    []
+    [warnings]
   );
 
   const totalSubsidence = useMemo(() => {
+    if (subsidenceRecords.length === 0) return 0;
     const sum = subsidenceRecords.reduce((s, r) => s + r.cumulativeSubsidence, 0);
     return Math.round(sum / subsidenceRecords.length);
-  }, []);
+  }, [subsidenceRecords]);
 
   const subsidenceRank = useMemo(
     () => [...provinceStats].sort((a, b) => b.subsidenceRate - a.subsidenceRate).slice(0, 10),
-    []
+    [provinceStats]
   );
 
   const overExtractionRank = useMemo(
     () => [...provinceStats].sort((a, b) => b.overExtractionRate - a.overExtractionRate).slice(0, 10),
-    []
+    [provinceStats]
   );
 
   useEffect(() => {
     if (!mapRef.current) return;
-    if (mapChartRef.current) return;
+    if (provinceStats.length === 0) return;
+
+    if (mapChartRef.current) {
+      mapChartRef.current.dispose();
+    }
 
     const chart = echarts.init(mapRef.current, 'dark');
     mapChartRef.current = chart;
@@ -228,30 +278,35 @@ export default function Dashboard() {
       chart.dispose();
       mapChartRef.current = null;
     };
-  }, []);
+  }, [provinceStats]);
 
   useEffect(() => {
     if (!trendRef.current) return;
-    if (trendChartRef.current) return;
+    if (waterLevelRecords.length === 0) return;
+
+    if (trendChartRef.current) {
+      trendChartRef.current.dispose();
+    }
 
     const chart = echarts.init(trendRef.current, 'dark');
     trendChartRef.current = chart;
 
-    const dates = [...new Set(waterLevelRecords.map((r) => r.date))].sort().slice(-90);
+    const dates = [...new Set(waterLevelRecords.map((r) => r.timestamp.slice(0, 10)))].sort().slice(-90);
 
     const avgLevels = dates.map((date) => {
-      const dayRecords = waterLevelRecords.filter((r) => r.date === date);
+      const dayRecords = waterLevelRecords.filter((r) => r.timestamp.slice(0, 10) === date);
+      if (dayRecords.length === 0) return 0;
       return Number((dayRecords.reduce((sum, r) => sum + r.waterLevel, 0) / dayRecords.length).toFixed(2));
     });
 
     const maxLevels = dates.map((date) => {
-      const dayRecords = waterLevelRecords.filter((r) => r.date === date);
-      return Math.max(...dayRecords.map((r) => r.waterLevel));
+      const dayRecords = waterLevelRecords.filter((r) => r.timestamp.slice(0, 10) === date);
+      return dayRecords.length > 0 ? Math.max(...dayRecords.map((r) => r.waterLevel)) : 0;
     });
 
     const minLevels = dates.map((date) => {
-      const dayRecords = waterLevelRecords.filter((r) => r.date === date);
-      return Math.min(...dayRecords.map((r) => r.waterLevel));
+      const dayRecords = waterLevelRecords.filter((r) => r.timestamp.slice(0, 10) === date);
+      return dayRecords.length > 0 ? Math.min(...dayRecords.map((r) => r.waterLevel)) : 0;
     });
 
     chart.setOption({
@@ -329,7 +384,15 @@ export default function Dashboard() {
       chart.dispose();
       trendChartRef.current = null;
     };
-  }, []);
+  }, [waterLevelRecords]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

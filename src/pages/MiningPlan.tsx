@@ -21,6 +21,7 @@ import DataTable from '@/components/ui/DataTable';
 import { plansApi } from '@/services/api';
 import type { MiningPlan, MiningPlanStatus } from '@shared/types';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/authStore';
 
 interface PlanRow {
   id: string;
@@ -50,6 +51,7 @@ const statusMap: Record<MiningPlanStatus, { label: string; color: string; bg: st
 
 export default function MiningPlan() {
   const navigate = useNavigate();
+  const { user } = useAuthStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [year, setYear] = useState<number>(new Date().getFullYear());
   const [plans, setPlans] = useState<PlanRow[]>([]);
@@ -67,7 +69,11 @@ export default function MiningPlan() {
 
   const loadPlans = useCallback(async () => {
     setLoading(true);
-    const res = await plansApi.getPlans({ year });
+    const params: Record<string, string | number> = { year };
+    if (user && user.role !== 'national') {
+      params.regionCode = user.regionCode;
+    }
+    const res = await plansApi.getPlans(params);
     if (res.success && res.data) {
       const mapped = res.data.map((p: MiningPlan) => ({
         id: p.id,
@@ -81,7 +87,7 @@ export default function MiningPlan() {
       setPlans(mapped);
     }
     setLoading(false);
-  }, [year]);
+  }, [year, user]);
 
   useEffect(() => {
     loadPlans();

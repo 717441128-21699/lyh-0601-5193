@@ -32,7 +32,7 @@ const getApprovalRole = (status: Approval['status']): 'station' | 'provincial' |
 
 router.get('/', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { type, status, warningId } = req.query
+    const { type, status, warningId, regionCode } = req.query
 
     let result: Approval[] = [...approvals]
 
@@ -46,6 +46,10 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
 
     if (warningId) {
       result = result.filter(a => a.warningId === warningId)
+    }
+
+    if (regionCode) {
+      result = result.filter(a => a.regionCode && a.regionCode.startsWith(regionCode as string))
     }
 
     result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
